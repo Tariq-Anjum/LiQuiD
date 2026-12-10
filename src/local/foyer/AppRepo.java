@@ -76,7 +76,9 @@ final class AppRepo {
                 Bitmap bitmap = null;
                 int logo = pack == null ? 0 : pack.resource(app.pkg, app.activity.activityInfo.name);
                 if (logo != 0 && (bitmap = picture(pack.res, logo, width, height)) != null) kind = Tile.LOGO;
-                boolean banner = !glass && (app.activity.activityInfo.banner != 0 || app.info.banner != 0);
+                boolean hasBanner = app.activity.activityInfo.banner != 0 || app.info.banner != 0;
+                if (bitmap == null && glass && hasBanner && (bitmap = logo(picture(app, true, width, height))) != null) kind = Tile.LOGO;
+                boolean banner = !glass && hasBanner;
                 if (bitmap == null && banner && (bitmap = picture(app, true, width, height)) != null) kind = Tile.BANNER;
                 if (bitmap == null) bitmap = picture(app, false, height, height);
                 Bitmap result = bitmap;
@@ -116,6 +118,19 @@ final class AppRepo {
     private long updated(String pkg) {
         try { return pm.getPackageInfo(pkg, 0).lastUpdateTime; }
         catch (PackageManager.NameNotFoundException e) { return 0; } // Removed while the list was being read.
+    }
+
+    /** The banner as a see-through logo, or null. */
+    private static Bitmap logo(Bitmap banner) {
+        if (banner == null) return null;
+        try {
+            int w = banner.getWidth(), h = banner.getHeight();
+            int[] pixels = new int[w * h];
+            banner.getPixels(pixels, 0, w, 0, 0, w, h);
+            Logo.Cut cut = Logo.cut(pixels, w, h);
+            return cut == null ? null : Bitmap.createBitmap(cut.pixels, cut.top * cut.stride + cut.left, cut.stride, cut.width, cut.height, Bitmap.Config.ARGB_8888);
+        } catch (RuntimeException | OutOfMemoryError e) { return null; }
+        finally { banner.recycle(); }
     }
 
     private Bitmap picture(App app, boolean banner, int width, int height) {

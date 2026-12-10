@@ -31,10 +31,11 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | ⭐ **Six favourites** | Your best apps in one glass bar. Move, rename or hide any app. |
 | 🌈 **HDR in one press** | Switches between automatic HDR and always HDR. You only press Confirm. |
 | 🖼️ **Changing wallpapers** | Nature, space and cities in 4K quality, two built-in looks, or your own photo. |
+| 📱 **Phone photos** | A slideshow of photos you send to the TV, for example from Google Photos with LocalSend. |
 | 🧸 **Kids wallpapers** | Bright cartoon scenes drawn by LiQuiD itself, including the planets with their names. Nothing comes from the internet. |
 | 🎬 **Moving wallpapers** | Apple TV's slow aerial videos, or your own video. Silent, and only while the home screen shows. |
 | 🪶 **Tiny** | The whole app is about 0.2 MB. |
-| 💎 **Glass icons** | App icons sit on clear glass. Install a free icon pack (made for Projectivy, Nova and others) and LiQuiD uses its logos. |
+| 💎 **Glass icons** | App icons sit on clear glass. Install a free icon pack (made for Projectivy, Nova and others) and LiQuiD uses its logos; for other apps it cuts a see-through logo from the app's own banner. |
 | ⛅ **Weather** | Today's weather under the clock. You type your city once; no account. |
 | 🔒 **Private** | No tracking. It uses the internet only for wallpapers and, if you turn it on, the weather. |
 
@@ -131,7 +132,8 @@ The first build makes your own signing key. Android only updates an app signed w
 | `Glass`, `Wallpaper`, `Feed` | Frosted glass, background, changing pictures |
 | `Aerial`, `AerialList`, `Video`, `Live` | Moving wallpapers: Apple's aerials, your own video, the player |
 | `Kids` | The cartoon wallpapers |
-| `IconPack`, `IconMap` | Logos from installed icon packs |
+| `IconPack`, `IconMap`, `Logo` | Logos from installed icon packs, or cut from the app's banner |
+| `Album` | The phone photos slideshow |
 | `Weather`, `WeatherText` | The weather line |
 | `Layout`, `LayoutStore` | Favourites, order and names, saved safely |
 | `Health`, `CrashWindow` | Health check and safe mode |
