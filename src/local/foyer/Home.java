@@ -411,10 +411,10 @@ public final class Home extends Activity implements AppRepo.Listener {
             page.addView(grid, at(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, TOP));
             return;
         }
-        grid.setPadding(0, 0, 0, dp(14)); // A lifted tile's name is a little lower.
+        grid.setPadding(dp(12), 0, dp(12), dp(14)); // Room for a lifted tile and its border at the sides; its name is a little lower.
         ScrollView scroll = new ScrollView(this); scroll.setClipToPadding(false);
         scroll.setVerticalScrollBarEnabled(false); scroll.setFocusable(false);
-        int side = (getResources().getDisplayMetrics().widthPixels - dp(GRID)) / 2;
+        int side = Math.max(0, (getResources().getDisplayMetrics().widthPixels - dp(GRID)) / 2 - dp(12));
         scroll.setPadding(side, dp(8), side, dp(24)); scroll.setClipChildren(true); scroll.setVerticalFadingEdgeEnabled(true); scroll.setFadingEdgeLength(dp(18));
         scroll.addView(grid, new ViewGroup.LayoutParams(-2, -2));
         if (behindMenu) {
