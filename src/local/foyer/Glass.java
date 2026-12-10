@@ -101,6 +101,8 @@ final class Glass extends Drawable {
     }
 
     static Backdrop backdrop;
+    /** A video plays underneath: show it through clear tinted glass, as a blurred still would stand out against it. */
+    static boolean live;
     private final View view;
     private final float radius;
     private final float unit;
@@ -130,8 +132,9 @@ final class Glass extends Drawable {
             left += root.getLeft(); top += root.getTop(); root = (View) root.getParent();
         }
         float w = getBounds().width(), h = getBounds().height();
-        fill(canvas, picture(backdrop.soft, root, left, top, 1), 0xff000000, 0);
-        if (backdrop.sharp != null) { // The rim bends in what lies just outside the pane.
+        if (live) fill(canvas, null, 0x1affffff, 0); // A faint frost over the moving picture.
+        else fill(canvas, picture(backdrop.soft, root, left, top, 1), 0xff000000, 0);
+        if (!live && backdrop.sharp != null) { // The rim bends in what lies just outside the pane.
             BitmapShader bent = picture(backdrop.sharp, root, left, top, 1.12f);
             rim(canvas, bent, 0x50000000, 9);
             rim(canvas, bent, 0x78000000, 4);

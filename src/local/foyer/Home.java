@@ -98,7 +98,7 @@ public final class Home extends Activity implements AppRepo.Listener {
         store = new LayoutStore(getFilesDir()); layout = store.load();
         repo = new AppRepo(this);
         FrameLayout root = new FrameLayout(this);
-        live = new Live(this, () -> wallpaper.live(true), () -> wallpaper.live(false));
+        live = new Live(this, () -> moving(true), () -> moving(false));
         root.addView(live.view, new FrameLayout.LayoutParams(-1, -1)); // Under the picture, which turns see-through once the video shows.
         wallpaper = new Wallpaper(this); root.addView(wallpaper, new FrameLayout.LayoutParams(-1, -1));
         page = new FrameLayout(this); page.setClipChildren(false);
@@ -663,6 +663,11 @@ public final class Home extends Activity implements AppRepo.Listener {
         Glass.Backdrop made = new Glass.Backdrop(picture != null ? picture : Wallpaper.drawn(kind));
         made.key = key;
         return made;
+    }
+
+    private void moving(boolean on) {
+        if (Glass.live == on) return;
+        Glass.live = on; wallpaper.live(on); redraw(page);
     }
 
     private static void redraw(View view) {
