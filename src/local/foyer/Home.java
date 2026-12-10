@@ -48,7 +48,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     static boolean leftForApp;
     private static Home shown;
     private enum Screen { HOME, APPS, HIDDEN }
-    private static final int PHOTO = 1, SAVE = 2, RESTORE = 3, COLUMNS = 6;
+    private static final int PHOTO = 1, SAVE = 2, RESTORE = 3, VIDEO = 4, COLUMNS = 6;
     private static final int SIDE = 48, TOP = 30, GRID = 6 * Tile.WIDTH; // The outer 5% can be cut off by a TV.
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService disk = Executors.newSingleThreadExecutor();
@@ -80,6 +80,8 @@ public final class Home extends Activity implements AppRepo.Listener {
     private boolean showFetched;
     private boolean loaded;
     private boolean active;
+    private volatile boolean going; // Read by a video download, which stops when Home is left.
+    private Live live;
     private boolean okDown;
     private int photoGeneration;
     private static volatile String shownKey; // Which picture Glass.backdrop holds, so an unchanged one is not read again.
@@ -96,6 +98,8 @@ public final class Home extends Activity implements AppRepo.Listener {
         store = new LayoutStore(getFilesDir()); layout = store.load();
         repo = new AppRepo(this);
         FrameLayout root = new FrameLayout(this);
+        live = new Live(this, () -> wallpaper.live(true), () -> wallpaper.live(false));
+        root.addView(live.view, new FrameLayout.LayoutParams(-1, -1)); // Under the picture, which turns see-through once the video shows.
         wallpaper = new Wallpaper(this); root.addView(wallpaper, new FrameLayout.LayoutParams(-1, -1));
         page = new FrameLayout(this); page.setClipChildren(false);
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
@@ -110,7 +114,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     }
 
     @Override protected void onStart() {
-        super.onStart(); active = true; shown = this;
+        super.onStart(); active = true; going = true; shown = this;
         IntentFilter filter = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
         filter.addAction(Intent.ACTION_PACKAGE_REMOVED); filter.addAction(Intent.ACTION_PACKAGE_REPLACED);
         filter.addDataScheme("package"); registerReceiver(packageEvents, filter);
@@ -144,7 +148,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     }
 
     @Override protected void onStop() {
-        focused = false; active = false; if (shown == this) shown = null; photoGeneration++; okDown = false;
+        focused = false; active = false; going = false; live.play(null); if (shown == this) shown = null; photoGeneration++; okDown = false;
         main.removeCallbacks(reload); main.removeCallbacks(fetch); repo.cancel();
         dropMove(); // The picture stays, so Home comes back sharp at once; onTrimMemory frees it if memory runs low.
         unregisterReceiver(packageEvents);
@@ -249,6 +253,7 @@ public final class Home extends Activity implements AppRepo.Listener {
         page.removeAllViews(); tiles.clear(); current.clear(); buttons.clear(); buttonActions.clear(); tag = null;
         boolean home = screen == Screen.HOME, menu = !panels.isEmpty();
         wallpaper.frost(!home);
+        playLive();
         for (String pkg : home ? layout.favourites : layout.order)
             if (apps.containsKey(pkg) && layout.hidden.contains(pkg) == (screen == Screen.HIDDEN)) current.add(pkg);
         int chosen = current.indexOf(selected.get(screen));
@@ -578,9 +583,15 @@ public final class Home extends Activity implements AppRepo.Listener {
         Panel panel = new Panel("Wallpaper", null);
         String[][] kinds = {{"nature", "Nature"}, {"space", "Space"}, {"city", "Cities"}, {"aurora", "Aurora"}, {"black", "Black"}};
         for (String[] kind : kinds) panel.row(tick(kind[1], layout.wallpaper.equals(kind[0])), () -> wallpaper(kind[0]));
+        panel.row(tick("Aerial videos", layout.wallpaper.equals("aerial")), () -> {
+            wallpaper("aerial");
+            if (!Aerial.current(this).exists()) say("The first video is on its way. It is about 170 MB, so it can take a few minutes.");
+        });
         panel.row(tick("My photo", layout.wallpaper.equals("photo")), () -> pick(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), PHOTO));
-        if (Feed.KINDS.contains(layout.wallpaper))
-            panel.row("Next picture", () -> { closeAll(); nextPicture(); }).row("Change: " + timeName(layout.every), this::timePanel);
+        panel.row(tick("My video", layout.wallpaper.equals("video")), () -> pick(new Intent(Intent.ACTION_GET_CONTENT).setType("video/*"), VIDEO));
+        boolean aerial = layout.wallpaper.equals("aerial");
+        if (aerial || Feed.KINDS.contains(layout.wallpaper))
+            panel.row(aerial ? "Next video" : "Next picture", () -> { closeAll(); nextPicture(); }).row("Change: " + timeName(layout.every), this::timePanel);
         open(panel);
     }
 
@@ -597,7 +608,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     private void wallpaper(String kind) { layout.wallpaper = kind; screen = Screen.HOME; button = -1; changed(); loadWallpaper(); }
 
     private void backupPanel() {
-        open(new Panel("Backup", "Keeps your favourites, names, order, hidden apps and wallpaper choice. Your own photo is not included.")
+        open(new Panel("Backup", "Keeps your favourites, names, order, hidden apps and wallpaper choice. Your own photo and video are not included.")
                 .row("Save", () -> pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream")
                         .putExtra(Intent.EXTRA_TITLE, "liquid.properties"), SAVE))
                 .row("Restore", () -> pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), RESTORE)));
@@ -625,6 +636,7 @@ public final class Home extends Activity implements AppRepo.Listener {
             main.post(() -> {
                 if (!active || generation != photoGeneration) { if (result != null) result.sharp.recycle(); return; }
                 if (result != null) { wallpaper.release(); Glass.backdrop = result; shownKey = result.key; redraw(page); wallpaper.invalidate(); }
+                playLive();
                 main.removeCallbacks(fetch); main.postDelayed(fetch, 2500); // Opening Home comes first.
             });
         });
@@ -638,6 +650,11 @@ public final class Home extends Activity implements AppRepo.Listener {
             catch (IOException e) { Foyer.problem(this, "The next wallpaper could not be put in place."); }
             source = Feed.current(this, kind); // Saved by us at 1920x1080 or less.
         } else if (kind.equals("photo")) source = ImageFiles.photo(this);
+        else if (kind.equals("aerial")) {
+            try { Aerial.turn(this, every, turn); }
+            catch (IOException e) { Foyer.problem(this, "The next video could not be put in place."); }
+            source = Aerial.still(this);
+        } else if (kind.equals("video")) source = Video.mineStill(this);
         String key = kind + ":" + (source == null ? 0 : source.lastModified());
         Glass.Backdrop now = Glass.backdrop;
         if (key.equals(shownKey) && now != null && now.sharp != null) return null;
@@ -653,21 +670,32 @@ public final class Home extends Activity implements AppRepo.Listener {
         if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) redraw(((ViewGroup) view).getChildAt(i));
     }
 
+    /** Moving wallpapers play only on the home screen itself, and never in safe mode. */
+    private void playLive() {
+        String kind = layout.wallpaper;
+        File file = kind.equals("aerial") ? Aerial.current(this) : kind.equals("video") ? Video.mine(this) : null;
+        live.play(active && screen == Screen.HOME && !Foyer.safe(this) ? file : null);
+    }
+
     private void nextPicture() {
-        say("Getting the next picture\u2026");
+        say(layout.wallpaper.equals("aerial") ? "Getting the next video\u2026 This can take a few minutes." : "Getting the next picture\u2026");
         fetchPicture(true);
     }
 
     /** Keeps one picture waiting; show: the user asked for it now. */
     private void fetchPicture(boolean show) {
         String kind = layout.wallpaper;
-        if (!active || Foyer.safe(this) || !Feed.KINDS.contains(kind)) return;
+        boolean aerial = kind.equals("aerial");
+        if (!active || Foyer.safe(this) || !(aerial || Feed.KINDS.contains(kind))) return;
         showFetched |= show;
         if (fetching) return;
         fetching = true;
         web.execute(() -> {
-            boolean first = !Feed.current(this, kind).exists(), ready = true;
-            try { if (Feed.wanted(this, kind, show)) Feed.fetch(this, kind); }
+            boolean first = !(aerial ? Aerial.current(this) : Feed.current(this, kind)).exists(), ready = true;
+            try {
+                if (aerial) { if (Aerial.wanted(this, show)) Aerial.fetch(this, () -> going); }
+                else if (Feed.wanted(this, kind, show)) Feed.fetch(this, kind);
+            }
             catch (IOException | RuntimeException | OutOfMemoryError e) { ready = false; }
             boolean good = ready;
             main.post(() -> {
@@ -675,7 +703,7 @@ public final class Home extends Activity implements AppRepo.Listener {
                 boolean asked = showFetched; showFetched = false;
                 if (!active || !kind.equals(layout.wallpaper)) { if (active) main.post(fetch); return; }
                 if (good && (asked || first)) { if (asked) main.post(clearMessage); loadWallpaper(asked); }
-                else if (!good && asked) say("No picture could be fetched. Check the internet connection.");
+                else if (!good && asked) say("No " + (aerial ? "video" : "picture") + " could be fetched. Check the internet connection.");
             });
         });
     }
@@ -692,6 +720,7 @@ public final class Home extends Activity implements AppRepo.Listener {
         Uri uri = data.getData();
         if (!"content".equals(uri.getScheme())) { problem("That file could not be opened safely."); return; }
         Layout snapshot = layout.copy();
+        if (request == VIDEO) say("Copying the video\u2026");
         disk.execute(() -> {
             Runnable done;
             try { done = transfer(request, uri, snapshot); }
@@ -704,6 +733,10 @@ public final class Home extends Activity implements AppRepo.Listener {
 
     /** Runs off the main thread; returns what to do on it afterwards. */
     private Runnable transfer(int request, Uri uri, Layout snapshot) throws IOException {
+        if (request == VIDEO) {
+            Video.importVideo(this, uri);
+            return () -> { if (!isDestroyed()) { clearMessage.run(); wallpaper("video"); } };
+        }
         if (request == PHOTO) {
             ImageFiles.importPhoto(this, uri);
             return () -> { if (!isDestroyed()) wallpaper("photo"); };

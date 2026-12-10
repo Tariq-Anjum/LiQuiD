@@ -31,6 +31,7 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | ⭐ **Six favourites** | Your best apps in one glass bar. Move, rename or hide any app. |
 | 🌈 **HDR in one press** | Switches between automatic HDR and always HDR. You only press Confirm. |
 | 🖼️ **Changing wallpapers** | Nature, space and cities in 4K quality, two built-in looks, or your own photo. |
+| 🎬 **Moving wallpapers** | Apple TV's slow aerial videos, or your own video. Silent, and only while the home screen shows. |
 | 🪶 **Tiny** | The whole app is about 0.2 MB. |
 | 🔒 **Private** | No tracking. It uses the internet only to get wallpapers. |
 
@@ -98,6 +99,7 @@ curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/install.sh 
 - **Will not work on:** Fire TVs with Vega OS, which cannot run Android apps, and Fire OS 6 or older.
 - **The HDR button** needs the TV's language set to English.
 - **Without internet,** Home takes about five seconds.
+- **Aerial videos** are about 170 MB each. LiQuiD keeps the one playing and the next one, so about 350 MB of storage. It downloads only while the home screen shows.
 - **The helper:** LiQuiD uses Android's accessibility service to notice the Home button and to press the HDR menu for you. It reads the screen only in Amazon's Settings, and only after you press one of its buttons.
 - A Fire OS update from Amazon can break any launcher. Amazon's own home screen is never removed, so you can always go back.
 
@@ -119,6 +121,7 @@ The first build makes your own signing key. Android only updates an app signed w
 | `Guard`, `Switch` | See Amazon's home screen open and switch to ours |
 | `Walk` | Presses the rows in Amazon's Settings for HDR; never Confirm |
 | `Glass`, `Wallpaper`, `Feed` | Frosted glass, background, changing pictures |
+| `Aerial`, `AerialList`, `Video`, `Live` | Moving wallpapers: Apple's aerials, your own video, the player |
 | `Layout`, `LayoutStore` | Favourites, order and names, saved safely |
 | `Health`, `CrashWindow` | Health check and safe mode |
 
@@ -128,6 +131,6 @@ The app id is `local.foyer`, from the project's first name. It stays, so that up
 
 ## 📄 License
 
-[MIT](LICENSE): free to use, change and share. Thanks to the projects in [NOTICE](NOTICE.md). Wallpapers come from [Wallhaven](https://wallhaven.cc) and belong to their makers.
+[MIT](LICENSE): free to use, change and share. Thanks to the projects in [NOTICE](NOTICE.md). Wallpapers come from [Wallhaven](https://wallhaven.cc) and belong to their makers. Aerial videos come from Apple's server and belong to Apple.
 
 LiQuiD is an independent project. It is not made or approved by Amazon. Fire TV is a trademark of Amazon; app names and logos in the pictures belong to their owners.

@@ -1,6 +1,8 @@
 Icons ic_hdr, ic_picture, ic_wifi, ic_settings, ic_more: Material Icons by Google, Apache License 2.0.
 https://github.com/google/material-design-icons · https://www.apache.org/licenses/LICENSE-2.0
 Wallpapers are fetched from https://wallhaven.cc and belong to their makers; none are included.
+Aerial videos are streamed from Apple's own server and belong to Apple; none are included. To check that server,
+the app carries Apple's public root certificate (Apple Root CA, res/raw/apple_root.cer).
 
 Home guard approach adapted from dumbtv / Shelf (MIT, Copyright (c) 2026 dumbtv contributors).
 https://github.com/humblemuzzu/dumbtv · https://github.com/rlubsey/shelf

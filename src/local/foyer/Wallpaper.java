@@ -23,6 +23,7 @@ final class Wallpaper extends View {
     private ValueAnimator fade;
     private float frost;
     private boolean frosted;
+    private boolean live; // A video plays underneath, so the picture itself is not drawn.
 
     Wallpaper(Context c) { super(c); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); }
 
@@ -31,6 +32,8 @@ final class Wallpaper extends View {
         Glass.Backdrop now = Glass.backdrop;
         if (now != null && now.sharp != null) { Bitmap old = now.sharp; now.sharp = null; invalidate(); old.recycle(); }
     }
+
+    void live(boolean on) { if (live != on) { live = on; invalidate(); } }
 
     void frost(boolean on) {
         if (on == frosted) return;
@@ -49,7 +52,7 @@ final class Wallpaper extends View {
         all.set(0, 0, getWidth(), getHeight());
         paint.setShader(null); paint.setAlpha(255);
         if (frost < 1) {
-            canvas.drawBitmap(now.sharp == null ? now.soft : now.sharp, null, all, paint);
+            if (!live) canvas.drawBitmap(now.sharp == null ? now.soft : now.sharp, null, all, paint);
             int ink = Glass.ink(now.shade); // Keeps the clock readable; the rest of the picture stays untouched.
             paint.setShader(new LinearGradient(0, 0, 0, getHeight(), new int[]{ink, ink, ink & 0xffffff},
                     new float[]{0, .25f, .5f}, Shader.TileMode.CLAMP));

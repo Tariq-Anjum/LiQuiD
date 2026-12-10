@@ -53,7 +53,7 @@ final class ImageFiles {
         finally { raw.recycle(); }
     }
 
-    private static void saveCrop(Context c, Bitmap raw, File target) throws IOException {
+    static void saveCrop(Context c, Bitmap raw, File target) throws IOException {
         int width = Math.min(1920, raw.getWidth());
         int height = Math.min(1080, Math.max(1, Math.round(width * 9f / 16)));
         width = Math.max(1, Math.min(width, Math.round(height * 16f / 9)));
