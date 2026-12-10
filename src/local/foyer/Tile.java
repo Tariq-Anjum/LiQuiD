@@ -17,7 +17,7 @@ import android.widget.TextView;
 final class Tile extends FrameLayout {
     static final int BANNER = 0, ICON = 1, LOGO = 2; // LOGO: an icon pack's see-through picture.
     static final int WIDTH = 142, HEIGHT = 110, DOCK_HEIGHT = 84, CARD_W = 132, CARD_H = 74;
-    private static final int EDGE = 5, ICON_SIZE = 40, ROUND = 14;
+    private static final int EDGE = 5, ICON_SIZE = 40, GLASS_ICON = 54, ROUND = 14;
     final String pkg;
     private final FrameLayout card;
     private final ImageView picture;
@@ -66,11 +66,12 @@ final class Tile extends FrameLayout {
 
     /** glass: clear cards that let the wallpaper, moving or still, show through. */
     void picture(Bitmap bitmap, int kind, boolean glass) {
-        banner = kind != ICON; // Pictures that carry the app's name themselves.
+        banner = kind != ICON || glass; // On glass the name shows only when chosen, as with banners.
         picture.setImageBitmap(bitmap);
         picture.setScaleType(kind == BANNER ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
         if (kind == LOGO) picture.setPadding(dp(10), dp(8), dp(10), dp(8));
-        if (kind == ICON) {
+        if (kind == ICON && glass) picture.setLayoutParams(at(GLASS_ICON, GLASS_ICON, (CARD_W - GLASS_ICON) / 2, (CARD_H - GLASS_ICON) / 2));
+        else if (kind == ICON) {
             picture.setLayoutParams(at(ICON_SIZE, ICON_SIZE, (CARD_W - ICON_SIZE) / 2, 7));
             name.setLayoutParams(at(CARD_W, 22, 0, 8 + ICON_SIZE)); name.setTextSize(14); name.setMaxLines(1);
         }
