@@ -25,8 +25,18 @@ final class IconPack {
     final Resources res;
     private final IconMap map;
     private final Set<String> names; // Every picture the pack offers, for choosing one by hand.
+    private final Map<String, String> byPlainName = new java.util.HashMap<>();
 
-    private IconPack(String pkg, Resources res, IconMap map, Set<String> names) { this.pkg = pkg; this.res = res; this.map = map; this.names = names; }
+    private IconPack(String pkg, Resources res, IconMap map, Set<String> names) {
+        this.pkg = pkg; this.res = res; this.map = map; this.names = names;
+        for (String name : names) byPlainName.putIfAbsent(plain(name), name);
+    }
+
+    /** A picture named exactly like the app ("Sony LIV" finds sonyliv), for app versions the pack does not list. */
+    int byName(String label) {
+        String name = byPlainName.get(plain(label));
+        return name == null || plain(label).length() < 3 ? 0 : resource(name);
+    }
 
     /** Installed packs: package name to label. */
     static Map<String, String> installed(Context c) {

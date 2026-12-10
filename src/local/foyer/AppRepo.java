@@ -88,6 +88,7 @@ final class AppRepo {
                 Bitmap bitmap = chosen(app.pkg, choice, packs, width, height);
                 for (int i = 0; bitmap == null && !own && i < automatic.size(); i++) {
                     int logo = automatic.get(i).resource(app.pkg, app.activity.activityInfo.name);
+                    if (logo == 0) logo = automatic.get(i).byName(app.label);
                     if (logo != 0) bitmap = picture(automatic.get(i).res, logo, width, height);
                 }
                 boolean hasBanner = app.activity.activityInfo.banner != 0 || app.info.banner != 0;
