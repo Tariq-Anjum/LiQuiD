@@ -103,19 +103,19 @@ final class Feed {
         return good.isEmpty() ? null : good.get(new Random().nextInt(good.size()));
     }
 
-    private static void get(String url, OutputStream out, int most) throws IOException {
+    static void get(String url, OutputStream out, int most) throws IOException {
         HttpURLConnection web = (HttpURLConnection) new URL(url).openConnection();
         try {
             web.setConnectTimeout(10_000); web.setReadTimeout(15_000);
             web.setInstanceFollowRedirects(false);
             web.setRequestProperty("User-Agent", "LiQuiD");
-            if (web.getResponseCode() != 200) throw new IOException("Picture service answered " + web.getResponseCode());
+            if (web.getResponseCode() != 200) throw new IOException("The service answered " + web.getResponseCode());
             try (InputStream in = web.getInputStream()) {
                 byte[] part = new byte[32768];
                 int total = 0;
                 for (int n = in.read(part); n >= 0; n = in.read(part)) {
                     total += n;
-                    if (total > most) throw new IOException("Picture too large");
+                    if (total > most) throw new IOException("Answer too large");
                     out.write(part, 0, n);
                 }
             }

@@ -31,9 +31,12 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | ⭐ **Six favourites** | Your best apps in one glass bar. Move, rename or hide any app. |
 | 🌈 **HDR in one press** | Switches between automatic HDR and always HDR. You only press Confirm. |
 | 🖼️ **Changing wallpapers** | Nature, space and cities in 4K quality, two built-in looks, or your own photo. |
+| 🧸 **Kids wallpapers** | Bright cartoon scenes drawn by LiQuiD itself, including the planets with their names. Nothing comes from the internet. |
 | 🎬 **Moving wallpapers** | Apple TV's slow aerial videos, or your own video. Silent, and only while the home screen shows. |
 | 🪶 **Tiny** | The whole app is about 0.2 MB. |
-| 🔒 **Private** | No tracking. It uses the internet only to get wallpapers. |
+| 💎 **Glass icons** | App icons sit on clear glass. Install a free icon pack (made for Projectivy, Nova and others) and LiQuiD uses its logos. |
+| ⛅ **Weather** | Today's weather under the clock. You type your city once; no account. |
+| 🔒 **Private** | No tracking. It uses the internet only for wallpapers and, if you turn it on, the weather. |
 
 <div align="center">
 <img src="docs/images/hdr.jpg" alt="The HDR quick button" width="425"> <img src="docs/images/wallpaper.jpg" alt="The wallpaper menu" width="425">
@@ -127,6 +130,9 @@ The first build makes your own signing key. Android only updates an app signed w
 | `Walk` | Presses the rows in Amazon's Settings for HDR; never Confirm |
 | `Glass`, `Wallpaper`, `Feed` | Frosted glass, background, changing pictures |
 | `Aerial`, `AerialList`, `Video`, `Live` | Moving wallpapers: Apple's aerials, your own video, the player |
+| `Kids` | The cartoon wallpapers |
+| `IconPack`, `IconMap` | Logos from installed icon packs |
+| `Weather`, `WeatherText` | The weather line |
 | `Layout`, `LayoutStore` | Favourites, order and names, saved safely |
 | `Health`, `CrashWindow` | Health check and safe mode |
 
@@ -136,6 +142,6 @@ The app id is `local.foyer`, from the project's first name. It stays, so that up
 
 ## 📄 License
 
-[MIT](LICENSE): free to use, change and share. Thanks to the projects in [NOTICE](NOTICE.md). Wallpapers come from [Wallhaven](https://wallhaven.cc) and belong to their makers. Aerial videos come from Apple's server and belong to Apple.
+[MIT](LICENSE): free to use, change and share. Thanks to the projects in [NOTICE](NOTICE.md). Wallpapers come from [Wallhaven](https://wallhaven.cc) and belong to their makers. Aerial videos come from Apple's server and belong to Apple. [Weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 
 LiQuiD is an independent project. It is not made or approved by Amazon. Fire TV is a trademark of Amazon; app names and logos in the pictures belong to their owners.

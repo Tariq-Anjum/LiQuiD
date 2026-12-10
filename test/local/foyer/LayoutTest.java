@@ -66,9 +66,13 @@ public final class LayoutTest {
         Layout blank = new Layout(); blank.firstRun(new HashSet<>());
         blank.discover("org.example.app", false); blank.firstRun(new HashSet<>(Layout.FIRST));
         Checks.that(blank.favourites.isEmpty(), "no filling later");
-        Properties old = l.properties(); old.remove("every"); old.setProperty("wallpaper", "hills"); // As saved by 1.0.
+        Properties old = l.properties(); old.remove("every"); old.remove("icons"); old.remove("pack"); old.setProperty("wallpaper", "hills"); // As saved by 1.0.
         Layout kept = Layout.parse(old);
         Checks.that(kept.wallpaper.equals("nature") && kept.every == 60 && kept.favourites.equals(l.favourites) && kept.names.equals(l.names), "1.0 layout is kept");
+        Checks.that(kept.icons.equals("glass") && kept.pack.isEmpty(), "older layouts get glass icons");
+        Layout styled = l.copy(); styled.icons = "banners"; styled.pack = "dev.projectivy.blueprint.app"; styled.wallpaper = "kids";
+        Layout back = Layout.parse(styled.properties());
+        Checks.that(back.icons.equals("banners") && back.pack.equals(styled.pack) && back.wallpaper.equals("kids"), "icon style, pack and kids kept");
         System.out.println("LayoutTest PASS (" + Checks.count + " checks)");
     }
 
@@ -77,7 +81,7 @@ public final class LayoutTest {
                 {"order", "org.example.app,org.example.app"}, {"extra", "value"},
                 {"favourites", String.join(",", Layout.FIRST) + ",org.example.app"},
                 {"name.com.unknown.app", "bad"}, {"order", "../escape"},
-                {"name.com.netflix.ninja", "bad\u0000name"}, {"initialized", "maybe"}};
+                {"name.com.netflix.ninja", "bad\u0000name"}, {"initialized", "maybe"}, {"icons", "big"}, {"pack", "../x"}};
         for (String[] change : mutations) {
             Properties p = l.properties(); p.setProperty(change[0], change[1]);
             Checks.rejects(() -> Layout.parse(p), "reject " + change[0]);

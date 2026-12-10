@@ -15,8 +15,9 @@ import android.widget.TextView;
 
 /** A 132x74 dp card that lifts up when chosen. In the grid its name stands under it; the dock shows names itself. */
 final class Tile extends FrameLayout {
+    static final int BANNER = 0, ICON = 1, LOGO = 2; // LOGO: an icon pack's see-through picture.
     static final int WIDTH = 142, HEIGHT = 110, DOCK_HEIGHT = 84, CARD_W = 132, CARD_H = 74;
-    private static final int EDGE = 5, ICON = 40, ROUND = 14;
+    private static final int EDGE = 5, ICON_SIZE = 40, ROUND = 14;
     final String pkg;
     private final FrameLayout card;
     private final ImageView picture;
@@ -63,17 +64,29 @@ final class Tile extends FrameLayout {
         return text;
     }
 
-    void picture(Bitmap bitmap, boolean isBanner) {
-        banner = isBanner;
+    /** glass: clear cards that let the wallpaper, moving or still, show through. */
+    void picture(Bitmap bitmap, int kind, boolean glass) {
+        banner = kind != ICON; // Pictures that carry the app's name themselves.
         picture.setImageBitmap(bitmap);
-        picture.setScaleType(isBanner ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
-        if (!isBanner) {
-            picture.setLayoutParams(at(ICON, ICON, (CARD_W - ICON) / 2, 7));
-            name.setLayoutParams(at(CARD_W, 22, 0, 8 + ICON)); name.setTextSize(14); name.setMaxLines(1);
+        picture.setScaleType(kind == BANNER ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
+        if (kind == LOGO) picture.setPadding(dp(10), dp(8), dp(10), dp(8));
+        if (kind == ICON) {
+            picture.setLayoutParams(at(ICON_SIZE, ICON_SIZE, (CARD_W - ICON_SIZE) / 2, 7));
+            name.setLayoutParams(at(CARD_W, 22, 0, 8 + ICON_SIZE)); name.setTextSize(14); name.setMaxLines(1);
+        }
+        if (glass) card.setBackground(glassCard());
+        else if (kind == ICON) {
             GradientDrawable shade = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors(bitmap));
             shade.setCornerRadius(dp(ROUND)); card.setBackground(shade);
         }
         update();
+    }
+
+    /** Faint frost with a brighter top, like the dock it sits in. */
+    private GradientDrawable glassCard() {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x38ffffff, 0x14ffffff});
+        g.setCornerRadius(dp(ROUND));
+        return g;
     }
 
     /** A card in the icon's own main colour, dark enough for its white name. */

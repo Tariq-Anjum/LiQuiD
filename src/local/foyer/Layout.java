@@ -23,6 +23,8 @@ final class Layout {
     static final List<Integer> TIMES = Arrays.asList(20, 60, 1440, 0);
     String wallpaper = "nature";
     int every = 60; // Minutes between changing wallpapers; 0 = after a restart.
+    String icons = "glass"; // Or "banners": the pictures the apps bring, which cover the glass.
+    String pack = ""; // An installed icon pack, used with glass icons.
     boolean initialized;
 
     Layout copy() {
@@ -33,6 +35,8 @@ final class Layout {
         result.names.putAll(names);
         result.wallpaper = wallpaper;
         result.every = every;
+        result.icons = icons;
+        result.pack = pack;
         result.initialized = initialized;
         return result;
     }
@@ -98,6 +102,8 @@ final class Layout {
         p.setProperty("hidden", String.join(",", sortedHidden));
         p.setProperty("wallpaper", wallpaper);
         p.setProperty("every", Integer.toString(every));
+        p.setProperty("icons", icons);
+        p.setProperty("pack", pack);
         names.forEach((pkg, name) -> p.setProperty("name." + pkg, name));
         return p;
     }
@@ -117,6 +123,11 @@ final class Layout {
         String every = p.getProperty("every", "60"); // Version 1.0 had no such field.
         l.every = TIMES.stream().filter(t -> t.toString().equals(every)).findFirst()
                 .orElseThrow(() -> new IOException("Unknown wallpaper time"));
+        l.icons = p.getProperty("icons", "glass"); // Older versions had no such fields.
+        if (!l.icons.equals("glass") && !l.icons.equals("banners")) throw new IOException("Unknown icon style");
+        l.pack = p.getProperty("pack", "");
+        if (!l.pack.isEmpty() && (l.pack.length() > 180 || !l.pack.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+")))
+            throw new IOException("Invalid icon pack");
         String init = p.getProperty("initialized", "");
         if (!init.equals("true") && !init.equals("false")) throw new IOException("Invalid layout state");
         l.initialized = Boolean.parseBoolean(init);
@@ -129,12 +140,12 @@ final class Layout {
     private static String wallpaper(String name) throws IOException {
         if (name.equals("hills")) return "nature"; // Version 1.0 drew these three itself.
         if (name.equals("graphite") || name.equals("midnight")) return "aurora";
-        if (!Arrays.asList("nature", "space", "city", "aurora", "black", "photo", "aerial", "video").contains(name)) throw new IOException("Unknown wallpaper");
+        if (!Arrays.asList("nature", "space", "city", "kids", "aurora", "black", "photo", "aerial", "video").contains(name)) throw new IOException("Unknown wallpaper");
         return name;
     }
 
     private static void readProperty(Layout l, Properties p, String key) throws IOException {
-        if (Arrays.asList("version", "initialized", "order", "favourites", "hidden", "wallpaper", "every").contains(key)) return;
+        if (Arrays.asList("version", "initialized", "order", "favourites", "hidden", "wallpaper", "every", "icons", "pack").contains(key)) return;
         if (!key.startsWith("name.")) throw new IOException("Unknown layout field");
         String pkg = key.substring(5);
         String name = p.getProperty(key);

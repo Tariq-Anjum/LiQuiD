@@ -37,7 +37,6 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -55,7 +54,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     private final ExecutorService web = Executors.newSingleThreadExecutor();
     private final Map<String, AppRepo.App> apps = new HashMap<>();
     private final Map<String, Bitmap> pictures = new HashMap<>();
-    private final HashSet<String> banners = new HashSet<>();
+    private final Map<String, Integer> kinds = new HashMap<>();
     private final List<String> current = new ArrayList<>();
     private final List<Tile> tiles = new ArrayList<>();
     private final Map<Screen, String> selected = new EnumMap<>(Screen.class);
@@ -82,6 +81,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     private boolean active;
     private volatile boolean going; // Read by a video download, which stops when Home is left.
     private Live live;
+    private TextView weatherLine;
     private boolean okDown;
     private int photoGeneration;
     private static volatile String shownKey; // Which picture Glass.backdrop holds, so an unchanged one is not read again.
@@ -189,7 +189,7 @@ public final class Home extends Activity implements AppRepo.Listener {
         for (AppRepo.App app : found) {
             apps.put(app.pkg, app);
             if (AppRepo.same(before.get(app.pkg), app)) continue;
-            same = false; pictures.remove(app.pkg); banners.remove(app.pkg);
+            same = false; pictures.remove(app.pkg); kinds.remove(app.pkg);
         }
         pictures.keySet().retainAll(apps.keySet());
         loaded = true;
@@ -215,13 +215,20 @@ public final class Home extends Activity implements AppRepo.Listener {
             if (apps.containsKey(pkg) && !pictures.containsKey(pkg)) missing.add(apps.get(pkg));
         for (AppRepo.App app : found)
             if (!layout.favourites.contains(app.pkg) && !pictures.containsKey(app.pkg)) missing.add(app);
-        repo.pictures(missing, dp(Tile.CARD_W * 1.12f), dp(Tile.CARD_H * 1.12f), this); // Sharp when lifted.
+        repo.pictures(missing, dp(Tile.CARD_W * 1.12f), dp(Tile.CARD_H * 1.12f), glass(), layout.pack, this); // Sharp when lifted.
     }
 
-    @Override public void picture(String pkg, Bitmap bitmap, boolean banner) {
-        pictures.put(pkg, bitmap);
-        if (banner) banners.add(pkg); else banners.remove(pkg);
-        for (Tile tile : tiles) if (tile.pkg.equals(pkg)) tile.picture(bitmap, banner);
+    @Override public void picture(String pkg, Bitmap bitmap, int kind) {
+        pictures.put(pkg, bitmap); kinds.put(pkg, kind);
+        for (Tile tile : tiles) if (tile.pkg.equals(pkg)) tile.picture(bitmap, kind, glass());
+    }
+
+    private boolean glass() { return layout.icons.equals("glass"); }
+
+    /** After the icon style or pack changes. */
+    private void reloadPictures() {
+        repo.cancel(); pictures.clear(); kinds.clear();
+        loadPictures(new ArrayList<>(apps.values()));
     }
 
     @Override public void failed() { problem("The app list could not be read."); }
@@ -289,6 +296,13 @@ public final class Home extends Activity implements AppRepo.Listener {
         LinearLayout header = new LinearLayout(this); header.setOrientation(LinearLayout.VERTICAL);
         header.addView(clock("EEEE, d MMMM", "EEEE, d MMMM", 19));
         header.addView(clock("h:mm", "HH:mm", 76));
+        weatherLine = null;
+        if (!Weather.place(this).isEmpty() && !Foyer.safe(this)) {
+            weatherLine = Panel.text(this, Weather.shown(this), 22); weatherLine.setTextColor(Wallpaper.TEXT);
+            weatherLine.setShadowLayer(dp(8), 0, dp(1), 0x73000000); weatherLine.setPadding(dp(2), dp(6), 0, 0);
+            header.addView(weatherLine);
+            checkWeather();
+        }
         if (!Guard.isRunning()) header.addView(line("The Home button helper is off. Press Up, then More, then Health check."));
         if (Foyer.safe(this)) header.addView(line("Safe mode: names only. Press Up, then More, then Health check."));
         if (moving != null) header.addView(line("Left and Right move it. OK when done."));
@@ -379,7 +393,7 @@ public final class Home extends Activity implements AppRepo.Listener {
         for (int i = 0; i < current.size(); i++) {
             String pkg = current.get(i);
             Tile tile = new Tile(this, pkg, label(pkg), home); tiles.add(tile);
-            if (pictures.containsKey(pkg) && !Foyer.safe(this)) tile.picture(pictures.get(pkg), banners.contains(pkg));
+            if (pictures.containsKey(pkg) && !Foyer.safe(this)) tile.picture(pictures.get(pkg), kinds.getOrDefault(pkg, Tile.ICON), glass());
             tile.moving(pkg.equals(moving));
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(i / COLUMNS), GridLayout.spec(i % COLUMNS));
             lp.width = dp(Tile.WIDTH); lp.height = dp(home ? Tile.DOCK_HEIGHT : Tile.HEIGHT);
@@ -537,6 +551,8 @@ public final class Home extends Activity implements AppRepo.Listener {
     private void morePanel() {
         open(new Panel("More", null)
                 .row("Display and sound", () -> walk(Walk.displayAndSound()))
+                .row("App icons", this::iconPanel)
+                .row("Weather", this::weatherPanel)
                 .row("Hidden apps", () -> { panels.clear(); show(Screen.HIDDEN); })
                 .row("Backup", this::backupPanel)
                 .row("Health check", this::healthPanel)
@@ -579,9 +595,64 @@ public final class Home extends Activity implements AppRepo.Listener {
         if (!open(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(Switch.AMAZON))) Guard.homeFocused();
     }
 
+    private void checkWeather() {
+        if (!active || !Weather.due(this)) return;
+        web.execute(() -> {
+            try { Weather.refresh(this); }
+            catch (IOException | RuntimeException e) { return; } // Tried again in ten minutes; the old reading stays a while.
+            main.post(() -> { if (weatherLine != null) weatherLine.setText(Weather.shown(this)); });
+        });
+    }
+
+    private void weatherPanel() {
+        String place = Weather.place(this);
+        Panel panel = new Panel("Weather", (place.isEmpty() ? "" : "Now: " + place + ". ")
+                + "Type your city, then choose Search. Weather data by Open-Meteo.com.").field("");
+        panel.row("Search", () -> {
+            String name = panel.typed().trim();
+            if (name.length() < 2 || name.length() > 80) { say("Type the name of your city."); return; }
+            say("Searching\u2026");
+            web.execute(() -> {
+                List<String[]> found;
+                try { found = Weather.search(name); }
+                catch (IOException | RuntimeException e) { found = null; }
+                List<String[]> result = found;
+                main.post(() -> places(result));
+            });
+        });
+        if (!place.isEmpty()) panel.row("Turn weather off", () -> { Weather.off(this); changed(); });
+        open(panel.row("Cancel", this::close));
+    }
+
+    private void places(List<String[]> found) {
+        if (isDestroyed()) return;
+        clearMessage.run();
+        if (found == null) { say("The weather service could not be reached. Check the internet connection."); return; }
+        if (found.isEmpty()) { say("No place with that name was found."); return; }
+        Panel panel = new Panel("Choose your place", null);
+        for (String[] p : found) panel.row(p[0], () -> { Weather.choose(this, p); closeAll(); });
+        open(panel.row("Cancel", this::close));
+    }
+
+    private void iconPanel() {
+        Map<String, String> packs = IconPack.installed(this);
+        boolean glass = glass(), none = !packs.containsKey(layout.pack);
+        Panel panel = new Panel("App icons", glass && packs.isEmpty()
+                ? "For matching logos, install a free icon pack app such as Projectivy Icon Pack." : null);
+        panel.row(tick("Glass", glass), () -> icons("glass", layout.pack));
+        panel.row(tick("App banners", !glass), () -> icons("banners", layout.pack));
+        if (glass && !packs.isEmpty()) {
+            panel.row(tick("No icon pack", none), () -> icons("glass", ""));
+            packs.forEach((pkg, name) -> panel.row(tick(name, pkg.equals(layout.pack)), () -> icons("glass", pkg)));
+        }
+        open(panel);
+    }
+
+    private void icons(String style, String pack) { layout.icons = style; layout.pack = pack; reloadPictures(); changed(); }
+
     private void wallpaperPanel() {
         Panel panel = new Panel("Wallpaper", null);
-        String[][] kinds = {{"nature", "Nature"}, {"space", "Space"}, {"city", "Cities"}, {"aurora", "Aurora"}, {"black", "Black"}};
+        String[][] kinds = {{"nature", "Nature"}, {"space", "Space"}, {"city", "Cities"}, {"kids", "Kids"}, {"aurora", "Aurora"}, {"black", "Black"}};
         for (String[] kind : kinds) panel.row(tick(kind[1], layout.wallpaper.equals(kind[0])), () -> wallpaper(kind[0]));
         panel.row(tick("Aerial videos", layout.wallpaper.equals("aerial")), () -> {
             wallpaper("aerial");
@@ -590,7 +661,7 @@ public final class Home extends Activity implements AppRepo.Listener {
         panel.row(tick("My photo", layout.wallpaper.equals("photo")), () -> pick(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), PHOTO));
         panel.row(tick("My video", layout.wallpaper.equals("video")), () -> pick(new Intent(Intent.ACTION_GET_CONTENT).setType("video/*"), VIDEO));
         boolean aerial = layout.wallpaper.equals("aerial");
-        if (aerial || Feed.KINDS.contains(layout.wallpaper))
+        if (aerial || layout.wallpaper.equals("kids") || Feed.KINDS.contains(layout.wallpaper))
             panel.row(aerial ? "Next video" : "Next picture", () -> { closeAll(); nextPicture(); }).row("Change: " + timeName(layout.every), this::timePanel);
         open(panel);
     }
@@ -655,11 +726,13 @@ public final class Home extends Activity implements AppRepo.Listener {
             catch (IOException e) { Foyer.problem(this, "The next video could not be put in place."); }
             source = Aerial.still(this);
         } else if (kind.equals("video")) source = Video.mineStill(this);
-        String key = kind + ":" + (source == null ? 0 : source.lastModified());
+        int scene = kind.equals("kids") ? Kids.scene(this, every, turn) : 0;
+        String key = kind + ":" + (source == null ? scene : source.lastModified());
         Glass.Backdrop now = Glass.backdrop;
         if (key.equals(shownKey) && now != null && now.sharp != null) return null;
         Bitmap picture = source == null ? null : BitmapFactory.decodeFile(source.getPath());
         if (picture == null && kind.equals("photo")) Foyer.problem(this, "Your photo is missing, so Aurora is shown.");
+        if (picture == null && kind.equals("kids")) picture = Kids.draw(scene);
         Glass.Backdrop made = new Glass.Backdrop(picture != null ? picture : Wallpaper.drawn(kind));
         made.key = key;
         return made;
@@ -683,6 +756,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     }
 
     private void nextPicture() {
+        if (layout.wallpaper.equals("kids")) { loadWallpaper(true); return; } // Drawn here, so no waiting.
         say(layout.wallpaper.equals("aerial") ? "Getting the next video\u2026 This can take a few minutes." : "Getting the next picture\u2026");
         fetchPicture(true);
     }

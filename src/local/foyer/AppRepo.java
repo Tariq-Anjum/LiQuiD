@@ -42,7 +42,7 @@ final class AppRepo {
     }
     interface Listener {
         void names(List<App> apps);
-        void picture(String pkg, Bitmap bitmap, boolean banner);
+        void picture(String pkg, Bitmap bitmap, int kind);
         void failed();
     }
     private final Context context;
@@ -65,18 +65,24 @@ final class AppRepo {
         });
     }
 
-    void pictures(List<App> ordered, int width, int height, Listener listener) {
+    /** glass: the app's icon or the pack's logo, never a banner, as banners cover the glass. */
+    void pictures(List<App> ordered, int width, int height, boolean glass, String packName, Listener listener) {
         int token = generation;
         worker.execute(() -> {
+            IconPack pack = glass ? IconPack.load(context, packName) : null;
             for (App app : ordered) {
                 if (token != generation) return;
-                boolean banner = app.activity.activityInfo.banner != 0 || app.info.banner != 0;
-                Bitmap bitmap = banner ? picture(app, true, width, height) : null;
-                boolean usedBanner = banner && bitmap != null;
+                int kind = Tile.ICON;
+                Bitmap bitmap = null;
+                int logo = pack == null ? 0 : pack.resource(app.pkg, app.activity.activityInfo.name);
+                if (logo != 0 && (bitmap = picture(pack.res, logo, width, height)) != null) kind = Tile.LOGO;
+                boolean banner = !glass && (app.activity.activityInfo.banner != 0 || app.info.banner != 0);
+                if (bitmap == null && banner && (bitmap = picture(app, true, width, height)) != null) kind = Tile.BANNER;
                 if (bitmap == null) bitmap = picture(app, false, height, height);
                 Bitmap result = bitmap;
+                int shown = kind;
                 main.post(() -> {
-                    if (token == generation && result != null) listener.picture(app.pkg, result, usedBanner);
+                    if (token == generation && result != null) listener.picture(app.pkg, result, shown);
                 });
             }
         });
@@ -116,8 +122,12 @@ final class AppRepo {
         int resource = banner ? app.activity.activityInfo.banner : app.activity.getIconResource();
         if (banner && resource == 0) resource = app.info.banner;
         if (resource == 0) return null;
+        try { return picture(pm.getResourcesForApplication(app.info), resource, width, height); }
+        catch (PackageManager.NameNotFoundException e) { return null; }
+    }
+
+    private static Bitmap picture(Resources res, int resource, int width, int height) {
         try {
-            Resources res = pm.getResourcesForApplication(app.info);
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
             try (InputStream in = res.openRawResource(resource)) { BitmapFactory.decodeStream(in, null, options); }
@@ -135,7 +145,7 @@ final class AppRepo {
             drawable.setBounds(0, 0, width, height);
             drawable.draw(new Canvas(bitmap));
             return bitmap;
-        } catch (IOException | PackageManager.NameNotFoundException | RuntimeException | OutOfMemoryError e) {
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
             return null; // An app can disappear while its picture is loading; its name remains usable.
         }
     }

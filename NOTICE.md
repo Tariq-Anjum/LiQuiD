@@ -3,6 +3,8 @@ https://github.com/google/material-design-icons · https://www.apache.org/licens
 Wallpapers are fetched from https://wallhaven.cc and belong to their makers; none are included.
 Aerial videos are streamed from Apple's own server and belong to Apple; none are included. To check that server,
 the app carries Apple's public root certificate (Apple Root CA, res/raw/apple_root.cer).
+Weather data by Open-Meteo.com (https://open-meteo.com/), licensed CC BY 4.0. Only the chosen place's position is sent.
+Icon packs are separate apps you install yourself; their logos belong to their makers and brands. None are included.
 
 Home guard approach adapted from dumbtv / Shelf (MIT, Copyright (c) 2026 dumbtv contributors).
 https://github.com/humblemuzzu/dumbtv · https://github.com/rlubsey/shelf
