@@ -22,6 +22,12 @@ set_helpers() { if [ -n "$1" ]; then tv settings put secure $KEY "$1"; else tv s
 without() { printf '%s' "$1" | tr ':' '\n' | grep -v -E "$2" | paste -sd: - || true; }
 sha_check() { if command -v sha256sum >/dev/null; then sha256sum -c - >/dev/null; else shasum -a 256 -c - >/dev/null; fi; }
 
+# 33 = may read the screen (1) and tap (32). Android cuts long labels short in this report.
+helper_ready() {
+  sleep "${LIQUID_WAIT:-4}"
+  tv dumpsys accessibility | grep -E 'label=[A-Za-z]+ Home button hel[^,]*, feedbackType\[[A-Z_, ]*\], capabilities=33,' >/dev/null
+}
+
 find_adb() {
   ADB="$(command -v adb || true)"
   [ -n "$ADB" ] && return
@@ -60,16 +66,13 @@ install_app() {
   # Remember what was there, once, so that --uninstall can put it back.
   case ":$now:" in *":$HELPER:"*) ;; *) printf '%s' "$now" > "$BEFORE" ;; esac
   others="$(without "$(without "$now" "^$PKG/")" "$OTHER_HOME")"
-  # Off and on: Android gives an updated helper its new permissions only when it starts again.
-  # An empty list would not stop it (seen on Fire OS 7), so a name that does not exist stands in.
-  set_helpers "${others:-$PKG/$PKG.Off}"
-  sleep "${LIQUID_WAIT:-3}"
   set_helpers "${others:+$others:}$HELPER"
   tv settings put secure accessibility_enabled 1
-  sleep "${LIQUID_WAIT:-3}"
-  # 33 = may read the screen (1) and tap (32). An update can still show an older label.
-  tv dumpsys accessibility | grep -E 'label=[A-Za-z]+ Home button helper,.*capabilities=33,' >/dev/null \
-    || die "the app is installed, but this Fire TV did not start its Home button helper. You can still open LiQuiD like any app."
+  if ! helper_ready; then
+    # After an update Android can keep the helper's old details. Seen on Fire OS 7: a second install refreshes them.
+    "$ADB" -s "$DEV" install -r "$TMP/LiQuiD.apk" </dev/null >/dev/null
+    helper_ready || die "the app is installed, but its Home button helper is not ready. Please restart the TV, then press Home. If that does not help, you can still open LiQuiD like any app."
+  fi
   tv am start -n $PKG/.Home >/dev/null
   echo "Done. Press Home on your remote: LiQuiD is your home screen now."
 }

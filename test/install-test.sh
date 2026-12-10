@@ -14,11 +14,12 @@ case "$*" in
   "shell getprop ro.build.version.sdk") echo 28 ;;
   "shell getprop ro.serialno") echo TEST1 ;;
   "shell settings get secure enabled_"*) cat "$FAKE/helpers" ;;
-  "shell settings put secure enabled_"*) echo "${*: -1}" > "$FAKE/helpers"; case "$*" in *local.foyer.Guard*) ;; *) rm -f "$FAKE/stale" ;; esac ;;
+  "shell settings put secure enabled_"*) echo "${*: -1}" > "$FAKE/helpers" ;;
   "shell settings delete secure enabled_"*) echo null > "$FAKE/helpers" ;;
-  # Like a real Cube: after an update the helper keeps its old permissions until the list is written without it. Deleting the list does nothing.
-  "shell dumpsys accessibility") grep -q local.foyer.Guard "$FAKE/helpers" && echo "Service[label=LiQuiD Home button helper, capabilities=$([ -f "$FAKE/stale" ] && echo 1 || echo 33), x" ;;
-  install*) echo "$1" >> "$FAKE/log"; touch "$FAKE/stale" ;;
+  # Like a real Cube: it cuts the label short, and after an update keeps the helper's old permissions until the next install.
+  "shell dumpsys accessibility") grep -q local.foyer "$FAKE/helpers" && echo "services:{Service[label=LiQuiD Home button hel…, feedbackType[FEEDBACK_GENERIC], capabilities=$([ -f "$FAKE/stale" ] && echo 1 || echo 33), eventTypes=X]}" ;;
+  install*) echo "$1" >> "$FAKE/log"
+    if [ -f "$FAKE/stale" ]; then rm "$FAKE/stale"; elif grep -q local.foyer "$FAKE/helpers"; then touch "$FAKE/stale"; fi ;;
   uninstall*) echo "$1" >> "$FAKE/log" ;;
 esac
 FAKE
