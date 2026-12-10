@@ -262,7 +262,7 @@ public final class Home extends Activity implements AppRepo.Listener {
 
     private void render() {
         page.removeAllViews(); tiles.clear(); current.clear(); buttons.clear(); buttonActions.clear(); tag = null;
-        Glass.look = layout.look;
+        Glass.look = layout.look; Tile.ringStyle = layout.ring;
         boolean home = screen == Screen.HOME, menu = !panels.isEmpty();
         wallpaper.frost(!home);
         playLive();
@@ -706,8 +706,10 @@ public final class Home extends Activity implements AppRepo.Listener {
 
     private void lookPanel() {
         String[][] looks = {{"auto", "Automatic"}, {"frosted", "Frosted"}, {"clear", "Clear"}, {"black", "Black"}, {"colour", "Wallpaper colour"}};
-        Panel panel = new Panel("Look", "For the app bar, top bar, app tiles and menus. Automatic: frosted over pictures, clear over video.");
+        Panel panel = new Panel("Look", "Glass for the bars, tiles and menus, and the border around the chosen app.");
         for (String[] look : looks) panel.row(tick(look[1], layout.look.equals(look[0])), () -> { layout.look = look[0]; changed(); });
+        String[][] rings = {{"white", "Border: white"}, {"logo", "Border: app colour"}, {"wallpaper", "Border: wallpaper colour"}};
+        for (String[] ring : rings) panel.row(tick(ring[1], layout.ring.equals(ring[0])), () -> { layout.ring = ring[0]; changed(); });
         open(panel);
     }
 

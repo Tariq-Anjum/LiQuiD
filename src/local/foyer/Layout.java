@@ -29,6 +29,8 @@ final class Layout {
     String pack = ""; // An installed icon pack, used with glass icons.
     static final List<String> LOOKS = Arrays.asList("auto", "frosted", "clear", "black", "colour");
     String look = "auto";
+    static final List<String> RINGS = Arrays.asList("white", "logo", "wallpaper");
+    String ring = "white";
     boolean initialized;
 
     Layout copy() {
@@ -43,6 +45,7 @@ final class Layout {
         result.icons = icons;
         result.pack = pack;
         result.look = look;
+        result.ring = ring;
         result.initialized = initialized;
         return result;
     }
@@ -111,6 +114,7 @@ final class Layout {
         p.setProperty("icons", icons);
         p.setProperty("pack", pack);
         p.setProperty("look", look);
+        p.setProperty("ring", ring);
         names.forEach((pkg, name) -> p.setProperty("name." + pkg, name));
         iconChoice.forEach((pkg, icon) -> p.setProperty("icon." + pkg, icon));
         return p;
@@ -138,6 +142,8 @@ final class Layout {
             throw new IOException("Invalid icon pack");
         l.look = p.getProperty("look", "auto");
         if (!LOOKS.contains(l.look)) throw new IOException("Unknown look");
+        l.ring = p.getProperty("ring", "white");
+        if (!RINGS.contains(l.ring)) throw new IOException("Unknown border");
         String init = p.getProperty("initialized", "");
         if (!init.equals("true") && !init.equals("false")) throw new IOException("Invalid layout state");
         l.initialized = Boolean.parseBoolean(init);
@@ -156,7 +162,7 @@ final class Layout {
     }
 
     private static void readProperty(Layout l, Properties p, String key) throws IOException {
-        if (Arrays.asList("version", "initialized", "order", "favourites", "hidden", "wallpaper", "every", "icons", "pack", "look").contains(key)) return;
+        if (Arrays.asList("version", "initialized", "order", "favourites", "hidden", "wallpaper", "every", "icons", "pack", "look", "ring").contains(key)) return;
         if (key.startsWith("icon.")) {
             String pkg = key.substring(5), icon = p.getProperty(key);
             if (!l.order.contains(pkg) || !validIcon(icon)) throw new IOException("Invalid app icon");

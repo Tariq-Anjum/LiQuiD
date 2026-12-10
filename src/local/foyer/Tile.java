@@ -26,6 +26,9 @@ final class Tile extends FrameLayout {
     private final View ring;
     private final boolean dock;
     private boolean banner;
+    private float hue = -1; // The logo's main colour, or -1 when it is grey.
+    /** white, logo or wallpaper: the colour of the border around the chosen app, set in More, Look. */
+    static String ringStyle = "white";
     private boolean moving;
 
     Tile(Context c, String pkg, String label, boolean dock) {
@@ -68,6 +71,7 @@ final class Tile extends FrameLayout {
     void picture(Bitmap bitmap, int kind, boolean glass) {
         banner = kind != ICON || glass; // On glass the name shows only when chosen, as with banners.
         picture.setImageBitmap(bitmap);
+        hue = hueOf(bitmap);
         picture.setScaleType(kind == BANNER ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
         if (kind == LOGO) picture.setPadding(dp(10), dp(8), dp(10), dp(8));
         if (kind == ICON && glass) picture.setLayoutParams(at(GLASS_ICON, GLASS_ICON, (CARD_W - GLASS_ICON) / 2, (CARD_H - GLASS_ICON) / 2));
@@ -110,16 +114,71 @@ final class Tile extends FrameLayout {
         return new int[]{Color.HSVToColor(new float[]{hue, color, .46f}), Color.HSVToColor(new float[]{hue, color, .24f})};
     }
 
+    /** The logo's main hue, from its coloured pixels, or -1 for a grey or white logo. */
+    private static float hueOf(Bitmap icon) {
+        Bitmap tiny = Bitmap.createScaledBitmap(icon, 12, 12, true);
+        float[] hsv = new float[3];
+        float x = 0, y = 0, strength = 0, count = 0;
+        for (int i = 0; i < 144; i++) {
+            int pixel = tiny.getPixel(i % 12, i / 12);
+            if (Color.alpha(pixel) < 128) continue;
+            Color.colorToHSV(pixel, hsv);
+            float weight = hsv[1] * hsv[2];
+            x += Math.cos(Math.toRadians(hsv[0])) * weight; y += Math.sin(Math.toRadians(hsv[0])) * weight;
+            strength += weight; count++;
+        }
+        if (tiny != icon) tiny.recycle();
+        if (count == 0 || strength / count < .12f) return -1;
+        return (float) (Math.toDegrees(Math.atan2(y, x)) + 360) % 360;
+    }
+
+    /** Two bright shades for the border: the logo's colour, the wallpaper's, or white. */
+    private int[] ringColours() {
+        float h = -1;
+        if (ringStyle.equals("logo")) h = hue;
+        if (ringStyle.equals("wallpaper") || ringStyle.equals("logo") && h < 0) {
+            Glass.Backdrop now = Glass.backdrop;
+            if (now != null) { float[] hsv = new float[3]; Color.colorToHSV(now.accent, hsv); if (hsv[1] > .08f) h = hsv[0]; }
+        }
+        if (ringStyle.equals("white") || h < 0) return new int[]{Color.WHITE, Color.WHITE};
+        return new int[]{Color.HSVToColor(new float[]{h, .7f, 1}), Color.HSVToColor(new float[]{(h + 45) % 360, .7f, 1})};
+    }
+
+    /** A thin bright border with a soft glow of the same colours just outside it. */
+    private static final class Ring extends android.graphics.drawable.Drawable {
+        private final int[] colours;
+        private final float unit, radius;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF box = new android.graphics.RectF();
+        Ring(int[] colours, float unit, float radius) { this.colours = colours; this.unit = unit; this.radius = radius; }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setShader(new android.graphics.LinearGradient(b.left, b.top, b.right, b.bottom, colours, null, android.graphics.Shader.TileMode.CLAMP));
+            float glow = 5 * unit, line = 1.5f * unit;
+            paint.setStrokeWidth(glow); paint.setAlpha(colours[0] == Color.WHITE && colours[1] == Color.WHITE ? 0x30 : 0x55);
+            box.set(b); box.inset(-glow / 2 + line, -glow / 2 + line);
+            canvas.drawRoundRect(box, radius + glow / 2, radius + glow / 2, paint);
+            paint.setStrokeWidth(line); paint.setAlpha(255);
+            box.set(b); box.inset(line / 2, line / 2);
+            canvas.drawRoundRect(box, radius - line / 2, radius - line / 2, paint);
+        }
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
     void moving(boolean value) { moving = value; update(); }
 
     private void update() {
         boolean lit = hasFocus() || moving;
-        GradientDrawable line = Panel.box(getContext(), 0, ROUND);
-        line.setStroke(dp(lit ? 3 : 1), lit ? Color.WHITE : 0x33ffffff); ring.setBackground(line);
+        if (lit) this.ring.setBackground(new Ring(ringColours(), getResources().getDisplayMetrics().density, dp(ROUND)));
+        else { GradientDrawable line = Panel.box(getContext(), 0, ROUND); line.setStroke(dp(1), 0x33ffffff); this.ring.setBackground(line); }
         name.setVisibility(banner ? INVISIBLE : VISIBLE);
         caption.setVisibility(!dock && banner && lit ? VISIBLE : INVISIBLE);
         float scale = moving ? 1.18f : lit ? 1.1f : 1f;
-        card.setElevation(lit ? dp(14) : 0); ring.setTranslationZ(lit ? dp(15) : 1);
+        card.setElevation(lit ? dp(14) : 0); this.ring.setTranslationZ(lit ? dp(15) : 1);
         animate().cancel();
         if (ValueAnimator.areAnimatorsEnabled()) animate().scaleX(scale).scaleY(scale).setDuration(140).start();
         else { setScaleX(scale); setScaleY(scale); }
