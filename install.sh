@@ -61,12 +61,14 @@ install_app() {
   case ":$now:" in *":$HELPER:"*) ;; *) printf '%s' "$now" > "$BEFORE" ;; esac
   others="$(without "$(without "$now" "^$PKG/")" "$OTHER_HOME")"
   # Off and on: Android gives an updated helper its new permissions only when it starts again.
-  set_helpers "$others"
+  # An empty list would not stop it (seen on Fire OS 7), so a name that does not exist stands in.
+  set_helpers "${others:-$PKG/$PKG.Off}"
   sleep "${LIQUID_WAIT:-3}"
   set_helpers "${others:+$others:}$HELPER"
   tv settings put secure accessibility_enabled 1
   sleep "${LIQUID_WAIT:-3}"
-  tv dumpsys accessibility | grep -F 'label=LiQuiD Home button helper' >/dev/null \
+  # 33 = may read the screen (1) and tap (32). An update can still show an older label.
+  tv dumpsys accessibility | grep -E 'label=[A-Za-z]+ Home button helper,.*capabilities=33,' >/dev/null \
     || die "the app is installed, but this Fire TV did not start its Home button helper. You can still open LiQuiD like any app."
   tv am start -n $PKG/.Home >/dev/null
   echo "Done. Press Home on your remote: LiQuiD is your home screen now."
