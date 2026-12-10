@@ -130,7 +130,7 @@ final class AppRepo {
             Logo.Cut cut = Logo.cut(pixels, w, h);
             if (cut == null) return null;
             // Room around the logo, so a small one is not blown up to fill the whole card.
-            int boxW = Math.round(Math.max(cut.width / .85f, cut.height / .5f * 16 / 9)), boxH = Math.round(boxW * 9 / 16f);
+            int boxW = Math.round(Math.max(cut.width / .96f, cut.height / .62f * 16 / 9)), boxH = Math.round(boxW * 9 / 16f);
             Bitmap box = Bitmap.createBitmap(boxW, boxH, Bitmap.Config.ARGB_8888);
             box.setPixels(cut.pixels, cut.top * cut.stride + cut.left, cut.stride, (boxW - cut.width) / 2, (boxH - cut.height) / 2, cut.width, cut.height);
             return box;
