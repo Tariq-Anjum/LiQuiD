@@ -76,7 +76,7 @@ public final class Guard extends AccessibilityService {
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.OPAQUE);
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT); // So its fade shows Home, not black.
         lp.windowAnimations = 0;
         try { getSystemService(WindowManager.class).addView(cover, lp); }
         catch (RuntimeException e) { cover = null; Foyer.problem(this, "The Home cover could not open."); }
