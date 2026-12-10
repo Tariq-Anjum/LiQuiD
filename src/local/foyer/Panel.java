@@ -9,6 +9,7 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
@@ -83,9 +84,13 @@ final class Panel {
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(160)});
         input.setSelectAllOnFocus(true); input.setContentDescription(title);
         dress(input);
-        input.setOnEditorActionListener((view, action, event) -> {
-            if (action != EditorInfo.IME_ACTION_DONE) return false;
+        input.setOnEditorActionListener((view, action, event) -> { // Fire TV's keyboard sends Next as well as Done.
             actions.get(0).run();
+            return true;
+        });
+        input.setOnKeyListener((view, key, event) -> { // A one-line box would keep Down for itself.
+            if (key != KeyEvent.KEYCODE_DPAD_DOWN || rows.isEmpty()) return false;
+            if (event.getAction() == KeyEvent.ACTION_DOWN) { index = 0; rows.get(0).requestFocus(); }
             return true;
         });
         return input;
