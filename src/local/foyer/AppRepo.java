@@ -128,7 +128,12 @@ final class AppRepo {
             int[] pixels = new int[w * h];
             banner.getPixels(pixels, 0, w, 0, 0, w, h);
             Logo.Cut cut = Logo.cut(pixels, w, h);
-            return cut == null ? null : Bitmap.createBitmap(cut.pixels, cut.top * cut.stride + cut.left, cut.stride, cut.width, cut.height, Bitmap.Config.ARGB_8888);
+            if (cut == null) return null;
+            // Room around the logo, so a small one is not blown up to fill the whole card.
+            int boxW = Math.round(Math.max(cut.width / .85f, cut.height / .5f * 16 / 9)), boxH = Math.round(boxW * 9 / 16f);
+            Bitmap box = Bitmap.createBitmap(boxW, boxH, Bitmap.Config.ARGB_8888);
+            box.setPixels(cut.pixels, cut.top * cut.stride + cut.left, cut.stride, (boxW - cut.width) / 2, (boxH - cut.height) / 2, cut.width, cut.height);
+            return box;
         } catch (RuntimeException | OutOfMemoryError e) { return null; }
         finally { banner.recycle(); }
     }
