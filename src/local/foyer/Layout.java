@@ -1,0 +1,169 @@
+package local.foyer;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+
+/** Persisted package identities include absent apps, so reinstalling keeps their places. */
+final class Layout {
+    static final int MAX_PACKAGES = 512;
+    static final List<String> FIRST = Arrays.asList("com.netflix.ninja", "com.amazon.firebat",
+            "org.smarttube.stable", "com.stremio.one", "in.startv.hotstar",
+            "com.onemainstream.sonyliv.android");
+    final List<String> order = new ArrayList<>();
+    final List<String> favourites = new ArrayList<>();
+    final Set<String> hidden = new HashSet<>();
+    final Map<String, String> names = new HashMap<>();
+    static final List<Integer> TIMES = Arrays.asList(20, 60, 1440, 0);
+    String wallpaper = "nature";
+    int every = 60; // Minutes between changing wallpapers; 0 = after a restart.
+    boolean initialized;
+
+    Layout copy() {
+        Layout result = new Layout();
+        result.order.addAll(order);
+        result.favourites.addAll(favourites);
+        result.hidden.addAll(hidden);
+        result.names.putAll(names);
+        result.wallpaper = wallpaper;
+        result.every = every;
+        result.initialized = initialized;
+        return result;
+    }
+
+    boolean discover(String pkg, boolean startHidden) {
+        if (order.contains(pkg) || order.size() >= MAX_PACKAGES) return false;
+        order.add(pkg);
+        if (startHidden) hidden.add(pkg);
+        return true;
+    }
+
+    void firstRun(Set<String> installed) {
+        if (initialized) return;
+        for (String pkg : FIRST) if (installed.contains(pkg)) favourites.add(pkg);
+        initialized = true;
+    }
+
+    /** An uninstalled app keeps its place until that place is needed. */
+    boolean favourite(String pkg, Set<String> installed) {
+        if (favourites.contains(pkg)) return true;
+        for (int i = 0; favourites.size() >= 6 && i < favourites.size(); i++)
+            if (!installed.contains(favourites.get(i))) favourites.remove(i);
+        if (favourites.size() >= 6) return false;
+        favourites.add(pkg);
+        hidden.remove(pkg);
+        return true;
+    }
+
+    void hide(String pkg) { hidden.add(pkg); favourites.remove(pkg); }
+
+    void rename(String pkg, String text) {
+        if (text.isEmpty()) names.remove(pkg); else names.put(pkg, text);
+    }
+
+    static int navigate(int index, int size, int columns, int dx, int dy) {
+        if (size == 0) return 0;
+        if (dy < 0) return index >= columns ? index - columns : index;
+        if (dy > 0) return Math.min(size - 1, index + columns);
+        int col = index % columns;
+        if (dx < 0 && col > 0) return index - 1;
+        if (dx > 0 && col < columns - 1) return Math.min(size - 1, index + 1);
+        return index;
+    }
+
+    static void move(List<String> savedOrder, List<String> visible, int from, int to) {
+        if (from == to) return;
+        String item = visible.get(from);
+        String target = visible.get(to);
+        int source = savedOrder.indexOf(item);
+        int destination = savedOrder.indexOf(target);
+        savedOrder.remove(source);
+        savedOrder.add(destination, item);
+    }
+
+    Properties properties() {
+        Properties p = new Properties();
+        p.setProperty("version", "1");
+        p.setProperty("initialized", Boolean.toString(initialized));
+        p.setProperty("order", String.join(",", order));
+        p.setProperty("favourites", String.join(",", favourites));
+        List<String> sortedHidden = new ArrayList<>(hidden);
+        java.util.Collections.sort(sortedHidden);
+        p.setProperty("hidden", String.join(",", sortedHidden));
+        p.setProperty("wallpaper", wallpaper);
+        p.setProperty("every", Integer.toString(every));
+        names.forEach((pkg, name) -> p.setProperty("name." + pkg, name));
+        return p;
+    }
+
+    static Layout parse(Properties p) throws IOException {
+        if (!"1".equals(p.getProperty("version"))) throw new IOException("Unsupported layout version");
+        Layout l = new Layout();
+        readList(p, "order", l.order, MAX_PACKAGES);
+        readList(p, "favourites", l.favourites, 6);
+        List<String> hiddenList = new ArrayList<>();
+        readList(p, "hidden", hiddenList, MAX_PACKAGES);
+        l.hidden.addAll(hiddenList);
+        if (!l.order.containsAll(l.favourites) || !l.order.containsAll(l.hidden))
+            throw new IOException("Unknown layout package");
+        if (l.favourites.stream().anyMatch(l.hidden::contains)) throw new IOException("Hidden favourite");
+        l.wallpaper = wallpaper(p.getProperty("wallpaper", ""));
+        String every = p.getProperty("every", "60"); // Version 1.0 had no such field.
+        l.every = TIMES.stream().filter(t -> t.toString().equals(every)).findFirst()
+                .orElseThrow(() -> new IOException("Unknown wallpaper time"));
+        String init = p.getProperty("initialized", "");
+        if (!init.equals("true") && !init.equals("false")) throw new IOException("Invalid layout state");
+        l.initialized = Boolean.parseBoolean(init);
+        for (String key : p.stringPropertyNames()) readProperty(l, p, key);
+        if (!l.initialized && (!l.order.isEmpty() || !l.favourites.isEmpty()))
+            throw new IOException("Invalid first-run state");
+        return l;
+    }
+
+    private static String wallpaper(String name) throws IOException {
+        if (name.equals("hills")) return "nature"; // Version 1.0 drew these three itself.
+        if (name.equals("graphite") || name.equals("midnight")) return "aurora";
+        if (!Arrays.asList("nature", "space", "city", "aurora", "black", "photo").contains(name)) throw new IOException("Unknown wallpaper");
+        return name;
+    }
+
+    private static void readProperty(Layout l, Properties p, String key) throws IOException {
+        if (Arrays.asList("version", "initialized", "order", "favourites", "hidden", "wallpaper", "every").contains(key)) return;
+        if (!key.startsWith("name.")) throw new IOException("Unknown layout field");
+        String pkg = key.substring(5);
+        String name = p.getProperty(key);
+        if (!l.order.contains(pkg) || name.isEmpty() || name.length() > 160 || hasBadControl(name))
+            throw new IOException("Invalid app name");
+        l.names.put(pkg, name);
+    }
+
+    private static boolean hasBadControl(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isISOControl(c) && c != '\n' && c != '\t') return true;
+            if (Character.isHighSurrogate(c)) {
+                if (i + 1 >= text.length() || !Character.isLowSurrogate(text.charAt(++i))) return true;
+            } else if (Character.isLowSurrogate(c)) return true;
+        }
+        return false;
+    }
+
+    private static void readList(Properties p, String key, List<String> target, int max) throws IOException {
+        String value = p.getProperty(key);
+        if (value == null) throw new IOException("Missing layout field");
+        if (!value.isEmpty()) target.addAll(Arrays.asList(value.split(",", -1)));
+        if (target.size() > max || new HashSet<>(target).size() != target.size())
+            throw new IOException("Invalid package list");
+        for (String pkg : target) {
+            if (pkg.length() > 180 || !pkg.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+")
+                    || pkg.equals("local.foyer") || pkg.equals(Switch.AMAZON))
+                throw new IOException("Invalid package identity");
+        }
+    }
+}

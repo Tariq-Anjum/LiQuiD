@@ -1,0 +1,33 @@
+# LiQuiD: guide for AI agents
+
+LiQuiD is an ad-free home screen for Amazon Fire TV (Fire OS 7 or newer, Android based).
+
+## Installing it for a user
+
+1. Ask for the TV's IP address if you do not have it. Ask the user to turn on ADB debugging:
+   Settings > My Fire TV > About > press OK on the TV's name seven times, then Developer options > ADB debugging.
+2. Download `install.sh` from this repository, read it, then run it on a computer in the same network:
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/install.sh
+   bash install.sh <TV-IP>
+   ```
+
+3. Tell the user to tick "Always allow" and choose OK when the TV asks. The script waits about a minute.
+4. Success is the line starting with `Done.` Then ask the user to press Home and say what they see.
+
+Remove: `bash install.sh --uninstall <TV-IP>`. It puts the earlier accessibility helpers back.
+
+What the script changes on the TV: it installs the app `local.foyer` and sets `enabled_accessibility_services` and
+`accessibility_enabled`. Other helpers stay on, except Projectivy's, which would fight for the Home button.
+
+Do not change anything else on the TV, do not disable Amazon's launcher, and do not scan the network for the TV.
+If the script stops, show the user its message. "did not start its Home button helper" means the app works but
+this Fire TV blocked the Home button part.
+
+## Changing the code
+
+- `bash build.sh` runs all tests and builds `dist/LiQuiD.apk`. Needs JAVA_HOME and ANDROID_HOME.
+- No libraries, no background work, no new permissions without a clear reason. Minimum is Android 9 (API 28).
+- Keep the app id `local.foyer`. Never commit a keystore.
+- `Walk` must never press Amazon's Confirm: the user decides if the new picture is good.

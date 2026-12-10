@@ -1,0 +1,733 @@
+package local.foyer;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.PorterDuff;
+import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.GridLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextClock;
+import android.widget.TextView;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class Home extends Activity implements AppRepo.Listener {
+    static boolean focused;
+    static boolean leftForApp;
+    private static Home shown;
+    private enum Screen { HOME, APPS, HIDDEN }
+    private static final int PHOTO = 1, SAVE = 2, RESTORE = 3, COLUMNS = 6;
+    private static final int SIDE = 48, TOP = 30, GRID = 6 * Tile.WIDTH; // The outer 5% can be cut off by a TV.
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService disk = Executors.newSingleThreadExecutor();
+    private final ExecutorService web = Executors.newSingleThreadExecutor();
+    private final Map<String, AppRepo.App> apps = new HashMap<>();
+    private final Map<String, Bitmap> pictures = new HashMap<>();
+    private final HashSet<String> banners = new HashSet<>();
+    private final List<String> current = new ArrayList<>();
+    private final List<Tile> tiles = new ArrayList<>();
+    private final Map<Screen, String> selected = new EnumMap<>(Screen.class);
+    private final Deque<Panel> panels = new ArrayDeque<>();
+    private final Runnable reload = this::reload;
+    private final List<View> buttons = new ArrayList<>();
+    private final List<Runnable> buttonActions = new ArrayList<>();
+    private final Runnable clearMessage = () -> this.message.setVisibility(View.GONE);
+    private final Runnable fetch = () -> fetchPicture(false);
+    private AppRepo repo;
+    private Layout layout;
+    private LayoutStore store;
+    private FrameLayout page;
+    private TextView message;
+    private Wallpaper wallpaper;
+    private Screen screen = Screen.HOME;
+    private String moving;
+    private int index;
+    private int button = -1; // The lit quick button, or -1 while the tiles have the focus.
+    private TextView tag;
+    private boolean fetching;
+    private boolean showFetched;
+    private boolean loaded;
+    private boolean active;
+    private boolean okDown;
+    private int photoGeneration;
+    private final BroadcastReceiver packageEvents = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { packageEvent(intent); }
+    };
+
+    // ---- Life cycle
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        // A switch the user has already overtaken must not open us; a restored screen carries an old switch.
+        if (state == null && !Guard.accepts(getIntent())) { finish(); return; }
+        store = new LayoutStore(getFilesDir()); layout = store.load();
+        repo = new AppRepo(this);
+        FrameLayout root = new FrameLayout(this);
+        wallpaper = new Wallpaper(this); root.addView(wallpaper, new FrameLayout.LayoutParams(-1, -1));
+        page = new FrameLayout(this); page.setClipChildren(false);
+        root.addView(page, new FrameLayout.LayoutParams(-1, -1));
+        message = pill(18); message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        message.setElevation(dp(30)); message.setVisibility(View.GONE);
+        root.addView(message, at(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 150)); // Clear of the clock, buttons and dock.
+        setContentView(root);
+        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        if (state != null) selected.put(Screen.HOME, state.getString("selected"));
+    }
+
+    @Override protected void onStart() {
+        super.onStart(); active = true; shown = this;
+        IntentFilter filter = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        filter.addAction(Intent.ACTION_PACKAGE_REMOVED); filter.addAction(Intent.ACTION_PACKAGE_REPLACED);
+        filter.addDataScheme("package"); registerReceiver(packageEvents, filter);
+        reload(); loadWallpaper();
+    }
+
+    @Override protected void onResume() { super.onResume(); render(); }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (!Guard.accepts(intent)) {
+            if (!focused) moveTaskToBack(true);
+            return;
+        }
+        setIntent(intent);
+        dropMove(); panels.clear(); screen = Screen.HOME; index = 0; button = -1;
+        // From an app: back to the tile it was opened from. From our own screen: the first favourite.
+        if (!intent.getBooleanExtra("guard", false) || intent.getBooleanExtra("reset_home", false)) selected.clear();
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus); focused = hasFocus;
+        if (hasFocus) { leftForApp = false; Guard.homeFocused(); Guard.cancelWalk(); }
+    }
+
+    /** The helper can start just after the screen does; the "helper is off" line must not stay behind. */
+    static void guardStarted() { if (shown != null && shown.panels.isEmpty()) shown.render(); }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state); state.putString("selected", selected.get(Screen.HOME));
+    }
+
+    @Override protected void onStop() {
+        focused = false; active = false; if (shown == this) shown = null; photoGeneration++; okDown = false;
+        main.removeCallbacks(reload); main.removeCallbacks(fetch); repo.cancel();
+        dropMove(); wallpaper.release();
+        unregisterReceiver(packageEvents);
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        main.removeCallbacksAndMessages(null);
+        if (repo != null) repo.close();
+        disk.shutdown(); web.shutdownNow(); super.onDestroy();
+    }
+
+    // ---- Apps
+
+    private void packageEvent(Intent intent) {
+        Uri data = intent.getData();
+        if (data == null || !active) return;
+        if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction()) && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return;
+        String pkg = data.getSchemeSpecificPart();
+        if (pkg.equals(getPackageName()) || pkg.equals(Switch.AMAZON)) return;
+        repo.checkEvent(pkg, apps.containsKey(pkg), () -> {
+            if (!active) return;
+            main.removeCallbacks(reload); main.postDelayed(reload, 350);
+        });
+    }
+
+    private void reload() { if (active) repo.load(this); }
+
+    @Override public void names(List<AppRepo.App> found) {
+        boolean same = loaded && found.size() == apps.size();
+        Map<String, AppRepo.App> before = new HashMap<>(apps);
+        apps.clear();
+        for (AppRepo.App app : found) {
+            apps.put(app.pkg, app);
+            if (AppRepo.same(before.get(app.pkg), app)) continue;
+            same = false; pictures.remove(app.pkg); banners.remove(app.pkg);
+        }
+        pictures.keySet().retainAll(apps.keySet());
+        loaded = true;
+        if (!same) {
+            mergeApps();
+            if (moving != null && !apps.containsKey(moving)) { dropMove(); say("The app was removed."); }
+            if (panels.isEmpty()) render(); // An open menu is redrawn when it closes.
+        }
+        loadPictures(found);
+    }
+
+    private void mergeApps() {
+        boolean changed = false;
+        for (AppRepo.App app : repo.sorted(apps.values())) changed |= layout.discover(app.pkg, app.startHidden);
+        if (!layout.initialized) { layout.firstRun(apps.keySet()); changed = true; }
+        if (changed) saveLayout();
+    }
+
+    private void loadPictures(List<AppRepo.App> found) {
+        if (Foyer.safe(this)) return;
+        List<AppRepo.App> missing = new ArrayList<>();
+        for (String pkg : layout.favourites)
+            if (apps.containsKey(pkg) && !pictures.containsKey(pkg)) missing.add(apps.get(pkg));
+        for (AppRepo.App app : found)
+            if (!layout.favourites.contains(app.pkg) && !pictures.containsKey(app.pkg)) missing.add(app);
+        repo.pictures(missing, dp(Tile.CARD_W * 1.12f), dp(Tile.CARD_H * 1.12f), this); // Sharp when lifted.
+    }
+
+    @Override public void picture(String pkg, Bitmap bitmap, boolean banner) {
+        pictures.put(pkg, bitmap);
+        if (banner) banners.add(pkg); else banners.remove(pkg);
+        for (Tile tile : tiles) if (tile.pkg.equals(pkg)) tile.picture(bitmap, banner);
+    }
+
+    @Override public void failed() { problem("The app list could not be read."); }
+
+    private String label(String pkg) {
+        AppRepo.App app = apps.get(pkg);
+        return layout.names.getOrDefault(pkg, app == null ? pkg : app.label);
+    }
+
+    private void openApp(String pkg) {
+        Intent intent = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+        if (intent == null) intent = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (intent == null) { problem("This app is no longer available."); reload(); return; }
+        if (layout.favourites.contains(pkg)) selected.put(Screen.HOME, pkg);
+        open(intent);
+    }
+
+    private boolean open(Intent intent) {
+        leftForApp = true;
+        try { startActivity(intent); return true; }
+        catch (RuntimeException e) { leftForApp = false; problem("That could not be opened on this TV."); return false; }
+    }
+
+    // ---- Drawing
+
+    private int dp(float value) { return Panel.dp(this, value); }
+
+    private void render() {
+        page.removeAllViews(); tiles.clear(); current.clear(); buttons.clear(); buttonActions.clear(); tag = null;
+        boolean home = screen == Screen.HOME, menu = !panels.isEmpty();
+        wallpaper.frost(!home);
+        for (String pkg : home ? layout.favourites : layout.order)
+            if (apps.containsKey(pkg) && layout.hidden.contains(pkg) == (screen == Screen.HIDDEN)) current.add(pkg);
+        int chosen = current.indexOf(selected.get(screen));
+        index = chosen >= 0 ? chosen : Math.max(0, Math.min(index, current.size() - 1)); // A removed tile leaves focus on its neighbour.
+        if (home) homeHeader(); else page.addView(Panel.title(this, gridTitle()), at(-2, -2, Gravity.TOP, SIDE - 4, TOP - 6));
+        if (!home || !menu) { // A menu over Home has the picture to itself.
+            if (home) quickButtons();
+            if (!current.isEmpty()) buildTiles(menu); else if (loaded) empty();
+        }
+        if (menu) {
+            page.addView(panels.peek().view(this), at(Panel.WIDTH, -2, Gravity.END | Gravity.CENTER_VERTICAL, 0, 0));
+            panels.peek().focus();
+        } else if (button >= 0) focusButton(button);
+        else if (!current.isEmpty()) focusIndex(index);
+    }
+
+    private FrameLayout.LayoutParams at(int width, int height, int gravity, int side, int edge) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width > 0 ? dp(width) : width, height > 0 ? dp(height) : height, gravity);
+        boolean right = (gravity & Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK) == Gravity.END;
+        if (right) lp.setMarginEnd(dp(side > 0 ? side : 30)); else lp.setMarginStart(dp(side));
+        if ((gravity & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.BOTTOM) lp.bottomMargin = dp(edge); else lp.topMargin = dp(edge);
+        return lp;
+    }
+
+    private TextView pill(int size) {
+        TextView pill = Panel.text(this, "", size);
+        pill.setTypeface(Typeface.DEFAULT_BOLD); pill.setGravity(Gravity.CENTER); pill.setSingleLine();
+        pill.setPadding(dp(16), dp(6), dp(16), dp(7)); pill.setBackground(Panel.box(this, 0xd9101626, 20));
+        return pill;
+    }
+
+    private void homeHeader() {
+        LinearLayout header = new LinearLayout(this); header.setOrientation(LinearLayout.VERTICAL);
+        header.addView(clock("EEEE, d MMMM", "EEEE, d MMMM", 19));
+        header.addView(clock("h:mm", "HH:mm", 76));
+        if (!Guard.isRunning()) header.addView(line("The Home button helper is off. Press Up, then More, then Health check."));
+        if (Foyer.safe(this)) header.addView(line("Safe mode: names only. Press Up, then More, then Health check."));
+        if (moving != null) header.addView(line("Left and Right move it. OK when done."));
+        page.addView(header, at(-2, -2, Gravity.TOP, SIDE, TOP));
+    }
+
+    private void quickButtons() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setPadding(dp(5), dp(5), dp(5), dp(5)); bar.setClipChildren(false); bar.setClipToPadding(false);
+        Glass.dress(bar, 26, -.1f);
+        quickButton(bar, R.drawable.ic_hdr, "Picture: " + modeName(mode()), this::switchPicture);
+        quickButton(bar, R.drawable.ic_picture, "Wallpaper", this::wallpaperPanel);
+        quickButton(bar, R.drawable.ic_wifi, "Wi-Fi", () -> open(new Intent(Settings.ACTION_WIFI_SETTINGS)));
+        quickButton(bar, R.drawable.ic_settings, "Settings", this::settings);
+        quickButton(bar, R.drawable.ic_more, "More", this::morePanel);
+        page.addView(bar, at(-2, -2, Gravity.TOP | Gravity.END, SIDE, TOP));
+    }
+
+    private void quickButton(LinearLayout bar, int icon, String label, Runnable action) {
+        ImageView view = new ImageView(this);
+        int space = dp(icon == R.drawable.ic_hdr ? 5 : 10);
+        view.setImageResource(icon); view.setPadding(space, space, space, space); view.setContentDescription(label);
+        view.setFocusable(true); view.setFocusableInTouchMode(true); view.setDefaultFocusHighlightEnabled(false);
+        view.setColorFilter(Wallpaper.TEXT, PorterDuff.Mode.SRC_IN);
+        view.setOnFocusChangeListener((ignored, focus) -> {
+            view.setBackground(focus ? Panel.box(this, 0xf5ffffff, 21) : null);
+            view.setColorFilter(focus ? Wallpaper.DARK : Wallpaper.TEXT, PorterDuff.Mode.SRC_IN);
+        });
+        view.setOnClickListener(ignored -> action.run());
+        buttons.add(view); buttonActions.add(action);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        if (buttons.size() > 1) lp.setMarginStart(dp(4));
+        bar.addView(view, lp);
+    }
+
+    private void focusButton(int next) {
+        button = next;
+        View view = buttons.get(button); view.requestFocus();
+        showTag(view, view.getContentDescription(), true);
+    }
+
+    /** One small name tag: above the chosen app in the dock, or below the chosen quick button. */
+    private void showTag(View owner, CharSequence text, boolean below) {
+        if (tag == null) { tag = pill(15); tag.setElevation(dp(24)); tag.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); page.addView(tag, at(-2, -2, Gravity.TOP, 0, 0)); }
+        tag.setText(text); tag.setVisibility(View.INVISIBLE);
+        TextView mine = tag;
+        mine.post(() -> {
+            if (mine != tag || !mine.getText().equals(text) || !owner.isAttachedToWindow()) return;
+            mine.measure(0, 0);
+            float x = owner.getWidth() / 2f, y = 0;
+            for (View v = owner; v != page; v = (View) v.getParent()) { x += v.getLeft(); y += v.getTop(); }
+            x = Math.max(dp(SIDE), Math.min(page.getWidth() - dp(SIDE) - mine.getMeasuredWidth(), x - mine.getMeasuredWidth() / 2f));
+            mine.setTranslationX(x);
+            mine.setTranslationY(below ? y + owner.getHeight() + dp(13) : y - mine.getMeasuredHeight() - dp(20));
+            mine.setVisibility(View.VISIBLE);
+        });
+    }
+
+    private TextClock clock(String half, String full, int size) {
+        TextClock clock = new TextClock(this);
+        clock.setFormat12Hour(half); clock.setFormat24Hour(full);
+        clock.setTextSize(size); clock.setTextColor(Wallpaper.TEXT); clock.setIncludeFontPadding(false);
+        clock.setTypeface(Typeface.create(size > 20 ? "sans-serif" : "sans-serif-medium", Typeface.NORMAL));
+        clock.setShadowLayer(dp(8), 0, dp(1), 0x73000000);
+        return clock;
+    }
+
+    private TextView line(String value) {
+        TextView line = Panel.text(this, value, 18); line.setPadding(0, dp(10), 0, 0); line.setShadowLayer(dp(6), 0, dp(1), 0xa6000000);
+        return line;
+    }
+
+    private String gridTitle() {
+        if (moving != null) return "Move with the arrows. OK when done.";
+        return screen == Screen.HIDDEN ? "Hidden apps" : "All apps";
+    }
+
+    private void empty() {
+        TextView empty = Panel.text(this, screen == Screen.HOME ? "Press Down to add apps"
+                : screen == Screen.HIDDEN ? "No hidden apps" : "No apps found", 20);
+        page.addView(empty, screen == Screen.HOME ? at(-2, -2, Gravity.BOTTOM, SIDE, 72) : at(-2, -2, Gravity.TOP, SIDE + 8, 90));
+    }
+
+    private void buildTiles(boolean behindMenu) {
+        boolean home = screen == Screen.HOME;
+        GridLayout grid = new GridLayout(this); grid.setColumnCount(COLUMNS);
+        grid.setClipChildren(false); grid.setClipToPadding(false);
+        for (int i = 0; i < current.size(); i++) {
+            String pkg = current.get(i);
+            Tile tile = new Tile(this, pkg, label(pkg), home); tiles.add(tile);
+            if (pictures.containsKey(pkg) && !Foyer.safe(this)) tile.picture(pictures.get(pkg), banners.contains(pkg));
+            tile.moving(pkg.equals(moving));
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(i / COLUMNS), GridLayout.spec(i % COLUMNS));
+            lp.width = dp(Tile.WIDTH); lp.height = dp(home ? Tile.DOCK_HEIGHT : Tile.HEIGHT);
+            grid.addView(tile, lp);
+            tile.setOnClickListener(view -> openApp(pkg)); // Screen readers and mice; the remote goes through center().
+        }
+        if (home) {
+            grid.setPadding(dp(10), dp(10), dp(10), dp(10));
+            Glass.dress(grid, 29, -.22f); // 14 for the cards, 15 for the space around them.
+            page.addView(grid, at(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, TOP));
+            return;
+        }
+        grid.setPadding(0, 0, 0, dp(14)); // A lifted tile's name is a little lower.
+        ScrollView scroll = new ScrollView(this); scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false); scroll.setFocusable(false);
+        int side = (getResources().getDisplayMetrics().widthPixels - dp(GRID)) / 2;
+        scroll.setPadding(side, dp(8), side, dp(24)); scroll.setClipChildren(true); scroll.setVerticalFadingEdgeEnabled(true); scroll.setFadingEdgeLength(dp(18));
+        scroll.addView(grid, new ViewGroup.LayoutParams(-2, -2));
+        if (behindMenu) {
+            scroll.setAlpha(.35f); scroll.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            scroll.post(() -> { if (index < tiles.size() && tiles.get(index).isAttachedToWindow()) reveal(tiles.get(index)); });
+        }
+        page.addView(scroll, at(-1, -1, Gravity.TOP, 0, 62));
+    }
+
+    private void focusIndex(int next) {
+        index = next; selected.put(screen, current.get(index));
+        Tile tile = tiles.get(index); tile.requestFocus();
+        if (screen == Screen.HOME) showTag(tile, tile.getContentDescription(), false);
+        else tile.post(() -> { if (tile.isAttachedToWindow()) reveal(tile); });
+    }
+
+    private void reveal(Tile tile) {
+        tile.requestRectangleOnScreen(new Rect(0, -dp(8), dp(Tile.WIDTH), dp(Tile.HEIGHT + 24)), false); // Names stay clear of a TV's cut-off edge.
+    }
+
+    // ---- Remote keys
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (!panels.isEmpty() && panels.peek().hasField()) return super.dispatchKeyEvent(event);
+        int key = event.getKeyCode();
+        if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) return center(event);
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event);
+        switch (key) {
+            case KeyEvent.KEYCODE_MENU: if (panels.isEmpty() && moving == null && button < 0) appMenu(); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT: arrow(-1, 0); return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: arrow(1, 0); return true;
+            case KeyEvent.KEYCODE_DPAD_UP: arrow(0, -1); return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: arrow(0, 1); return true;
+            default: return super.dispatchKeyEvent(event);
+        }
+    }
+
+    /** Acts on release, and only if the press began here: an app closing on OK must not open a tile. */
+    private boolean center(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() == 0) okDown = true;
+            else if (event.isLongPress()) heldOk();
+            return true;
+        }
+        boolean press = okDown && !event.isCanceled();
+        okDown = false;
+        if (!press) return true;
+        if (!panels.isEmpty()) panels.peek().click();
+        else if (button >= 0) buttonActions.get(button).run();
+        else if (moving != null) { dropMove(); render(); }
+        else if (!current.isEmpty()) openApp(current.get(index));
+        return true;
+    }
+
+    private void heldOk() {
+        if (!okDown || moving != null || button >= 0 || !panels.isEmpty()) return;
+        okDown = false; appMenu();
+    }
+
+    private void arrow(int dx, int dy) {
+        if (!panels.isEmpty()) { panels.peek().move(dy); return; }
+        if (button >= 0) {
+            if (dy > 0) { button = -1; if (current.isEmpty()) show(Screen.APPS); else focusIndex(index); }
+            else if (dx != 0) focusButton(Math.max(0, Math.min(buttons.size() - 1, button + dx)));
+            return;
+        }
+        if (moving == null && dy != 0 && screen == Screen.HOME) {
+            if (dy > 0) show(Screen.APPS); else focusButton(0);
+            return;
+        }
+        if (moving == null && dy < 0 && index < COLUMNS) { show(Screen.HOME); return; }
+        if (current.isEmpty()) return;
+        int next = Layout.navigate(index, current.size(), COLUMNS, dx, screen == Screen.HOME ? 0 : dy);
+        if (next == index) return;
+        if (moving == null) { focusIndex(next); return; }
+        Layout.move(screen == Screen.HOME ? layout.favourites : layout.order, current, index, next);
+        render();
+    }
+
+    private void show(Screen next) { screen = next; index = 0; button = -1; render(); }
+
+    @Override public void onBackPressed() {
+        if (!panels.isEmpty()) close();
+        else if (moving != null) { dropMove(); render(); }
+        else {
+            if (screen == Screen.HOME) selected.remove(Screen.HOME);
+            show(Screen.HOME);
+        }
+    }
+
+    private void dropMove() { if (moving != null) { moving = null; saveLayout(); } }
+
+    // ---- Menus
+
+    private void open(Panel panel) {
+        panels.push(panel); render();
+        if (!ValueAnimator.areAnimatorsEnabled()) return;
+        View sheet = page.getChildAt(page.getChildCount() - 1);
+        sheet.setTranslationX(dp(36)); sheet.setAlpha(0);
+        sheet.animate().translationX(0).alpha(1).setDuration(180);
+    }
+    private void close() { panels.poll(); render(); }
+    private void closeAll() { panels.clear(); render(); }
+
+    private void appMenu() {
+        if (current.isEmpty()) return;
+        String pkg = current.get(index);
+        boolean hidden = layout.hidden.contains(pkg);
+        Panel menu = new Panel(label(pkg), null);
+        if (!hidden) menu.row("Move", () -> { moving = pkg; closeAll(); });
+        menu.row("Rename", () -> rename(pkg));
+        if (layout.favourites.contains(pkg)) menu.row("Remove from favourites", () -> { layout.favourites.remove(pkg); changed(); });
+        else menu.row("Add to favourites", () -> addFavourite(pkg));
+        menu.row(hidden ? "Show" : "Hide", () -> {
+            if (hidden) layout.hidden.remove(pkg); else layout.hide(pkg);
+            changed();
+        });
+        menu.row("App info", () -> { panels.clear(); open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg))); }); // The app may be gone on return.
+        open(menu);
+    }
+
+    private void changed() { saveLayout(); closeAll(); }
+
+    private void addFavourite(String pkg) {
+        if (layout.favourite(pkg, apps.keySet())) { changed(); say("Added to favourites."); }
+        else say("All 6 favourite places are used. Remove one first.");
+    }
+
+    private void rename(String pkg) {
+        Panel panel = new Panel("Rename " + label(pkg), "Leave it empty to get the original name back.").field(label(pkg));
+        open(panel.row("Save", () -> {
+            Layout candidate = layout.copy(); candidate.rename(pkg, panel.typed().trim());
+            try { LayoutStore.encode(candidate); }
+            catch (IOException e) { say("That name cannot be used."); return; }
+            layout = candidate; changed();
+        }).row("Cancel", this::close));
+    }
+
+    private void morePanel() {
+        open(new Panel("More", null)
+                .row("Display and sound", () -> walk(Walk.displayAndSound()))
+                .row("Hidden apps", () -> { panels.clear(); show(Screen.HIDDEN); })
+                .row("Backup", this::backupPanel)
+                .row("Health check", this::healthPanel)
+                .row("Fire TV Home", () -> open(new Panel("Fire TV Home",
+                        "This opens Amazon's own home screen. To come back, open any app there and press Home.")
+                        .row("Open it", this::fireHome).row("Cancel", this::close))));
+    }
+
+    /** Amazon's current HDR choice: adaptive, forced or forcedsdr, or empty on a device without it. */
+    private static String mode() {
+        try {
+            return (String) Class.forName("android.os.SystemProperties").getMethod("get", String.class)
+                    .invoke(null, "persist.sys.hdmi.hdr.enable");
+        } catch (ReflectiveOperationException e) { return ""; }
+    }
+    private static String modeName(String mode) {
+        return mode.equals("forcedsdr") ? "SDR" : mode.equals("forced") ? "always HDR" : mode.equals("adaptive") ? "automatic HDR" : "HDR or SDR";
+    }
+
+    /** The Cube offers two choices, Adaptive and Always HDR, so one press goes to the other. Amazon then asks to Confirm. */
+    private void switchPicture() { walk(Walk.picture(mode().equals("forced") ? "Adaptive" : "Always HDR")); }
+
+    private static String tick(String label, boolean on) { return on ? label + "  \u2713" : label; }
+
+    private void walk(Walk path) {
+        panels.clear(); render();
+        if (settings() && !Guard.walk(path)) say("The Home button helper is off, so please choose it yourself.");
+    }
+
+    /** Amazon's main Settings page is the one it lets other apps open. */
+    private boolean settings() {
+        Intent amazon = new Intent("amazon.intent.action.MAINSETTINGS").setComponent(new ComponentName(
+                Switch.AMAZON, "com.amazon.tv.launcher.ui.MainSettingsActivity"));
+        boolean there = getPackageManager().resolveActivity(amazon, 0) != null;
+        return open(there ? amazon : new Intent(Settings.ACTION_SETTINGS));
+    }
+
+    private void fireHome() {
+        Guard.pauseForAmazon();
+        if (!open(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(Switch.AMAZON))) Guard.homeFocused();
+    }
+
+    private void wallpaperPanel() {
+        Panel panel = new Panel("Wallpaper", null);
+        String[][] kinds = {{"nature", "Nature"}, {"space", "Space"}, {"city", "Cities"}, {"aurora", "Aurora"}, {"black", "Black"}};
+        for (String[] kind : kinds) panel.row(tick(kind[1], layout.wallpaper.equals(kind[0])), () -> wallpaper(kind[0]));
+        panel.row(tick("My photo", layout.wallpaper.equals("photo")), () -> pick(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), PHOTO));
+        if (Feed.KINDS.contains(layout.wallpaper))
+            panel.row("Next picture", () -> { closeAll(); nextPicture(); }).row("Change: " + timeName(layout.every), this::timePanel);
+        open(panel);
+    }
+
+    private static String timeName(int every) {
+        return every == 0 ? "after a restart" : every == 20 ? "every 20 minutes" : every == 60 ? "every hour" : "every day";
+    }
+
+    private void timePanel() {
+        Panel panel = new Panel("Change the picture", "It changes when you come back to Home, never while you watch something.");
+        for (int every : Layout.TIMES) panel.row(tick(timeName(every), layout.every == every), () -> { layout.every = every; changed(); });
+        open(panel);
+    }
+
+    private void wallpaper(String kind) { layout.wallpaper = kind; screen = Screen.HOME; button = -1; changed(); loadWallpaper(); }
+
+    private void backupPanel() {
+        open(new Panel("Backup", "Keeps your favourites, names, order, hidden apps and wallpaper choice. Your own photo is not included.")
+                .row("Save", () -> pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream")
+                        .putExtra(Intent.EXTRA_TITLE, "liquid.properties"), SAVE))
+                .row("Restore", () -> pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), RESTORE)));
+    }
+
+    private void healthPanel() {
+        Panel panel = new Panel("Health check", Health.report(this, store.state()));
+        if (Foyer.safe(this)) panel.row("Leave safe mode", () -> { Foyer.leaveSafe(this); loadWallpaper(); closeAll(); reload(); });
+        open(panel.row("Open Settings", this::settings).row("Back", this::close));
+    }
+
+    // ---- Files
+
+    private void loadWallpaper() { loadWallpaper(false); }
+
+    private void loadWallpaper(boolean turn) {
+        int generation = ++photoGeneration;
+        String kind = Foyer.safe(this) ? "black" : layout.wallpaper;
+        int every = layout.every;
+        disk.execute(() -> {
+            Glass.Backdrop made = null;
+            try { made = backdrop(kind, every, turn); }
+            catch (OutOfMemoryError e) { Foyer.problem(this, "There was no memory left for the wallpaper."); }
+            Glass.Backdrop result = made;
+            main.post(() -> {
+                if (!active || generation != photoGeneration) { if (result != null) result.sharp.recycle(); return; }
+                if (result != null) { wallpaper.release(); Glass.backdrop = result; redraw(page); wallpaper.invalidate(); }
+                main.removeCallbacks(fetch); main.postDelayed(fetch, 2500); // Opening Home comes first.
+            });
+        });
+    }
+
+    /** Runs off the main thread. */
+    private Glass.Backdrop backdrop(String kind, int every, boolean turn) {
+        Bitmap picture = null;
+        if (Feed.KINDS.contains(kind)) {
+            try { Feed.turn(this, kind, every, turn); }
+            catch (IOException e) { Foyer.problem(this, "The next wallpaper could not be put in place."); }
+            picture = BitmapFactory.decodeFile(Feed.current(this, kind).getPath()); // Saved by us at 1920x1080 or less.
+        } else if (kind.equals("photo")) {
+            picture = BitmapFactory.decodeFile(ImageFiles.photo(this).getPath());
+            if (picture == null) Foyer.problem(this, "Your photo is missing, so Aurora is shown.");
+        }
+        return new Glass.Backdrop(picture != null ? picture : Wallpaper.drawn(kind));
+    }
+
+    private static void redraw(View view) {
+        if (view.getBackground() instanceof Glass) view.invalidate();
+        if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) redraw(((ViewGroup) view).getChildAt(i));
+    }
+
+    private void nextPicture() {
+        say("Getting the next picture\u2026");
+        fetchPicture(true);
+    }
+
+    /** Keeps one picture waiting; show: the user asked for it now. */
+    private void fetchPicture(boolean show) {
+        String kind = layout.wallpaper;
+        if (!active || Foyer.safe(this) || !Feed.KINDS.contains(kind)) return;
+        showFetched |= show;
+        if (fetching) return;
+        fetching = true;
+        web.execute(() -> {
+            boolean first = !Feed.current(this, kind).exists(), ready = true;
+            try { if (Feed.wanted(this, kind, show)) Feed.fetch(this, kind); }
+            catch (IOException | RuntimeException | OutOfMemoryError e) { ready = false; }
+            boolean good = ready;
+            main.post(() -> {
+                fetching = false;
+                boolean asked = showFetched; showFetched = false;
+                if (!active || !kind.equals(layout.wallpaper)) { if (active) main.post(fetch); return; }
+                if (good && (asked || first)) { if (asked) main.post(clearMessage); loadWallpaper(asked); }
+                else if (!good && asked) say("No picture could be fetched. Check the internet connection.");
+            });
+        });
+    }
+
+    private void pick(Intent intent, int code) {
+        leftForApp = true;
+        try { startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), code); }
+        catch (RuntimeException e) { leftForApp = false; problem("This TV has no file picker."); }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (!"content".equals(uri.getScheme())) { problem("That file could not be opened safely."); return; }
+        Layout snapshot = layout.copy();
+        disk.execute(() -> {
+            Runnable done;
+            try { done = transfer(request, uri, snapshot); }
+            catch (IOException | RuntimeException | OutOfMemoryError e) {
+                done = () -> problem("That file could not be used. Nothing was changed.");
+            }
+            main.post(done);
+        });
+    }
+
+    /** Runs off the main thread; returns what to do on it afterwards. */
+    private Runnable transfer(int request, Uri uri, Layout snapshot) throws IOException {
+        if (request == PHOTO) {
+            ImageFiles.importPhoto(this, uri);
+            return () -> { if (!isDestroyed()) wallpaper("photo"); };
+        }
+        if (request == SAVE) {
+            try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new IOException("File could not open");
+                out.write(LayoutStore.encode(snapshot));
+            }
+            return () -> { closeAll(); say("Backup saved."); };
+        }
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            Layout candidate = LayoutStore.decode(in);
+            Panel ask = new Panel("Restore this backup?", "It replaces your favourites, names, order, hidden apps and wallpaper choice.")
+                    .row("Restore", () -> restore(candidate)).row("Cancel", this::close);
+            return () -> { if (active) open(ask); }; // Not if the user has moved on meanwhile.
+        }
+    }
+
+    private void restore(Layout candidate) {
+        layout = candidate; selected.clear(); screen = Screen.HOME;
+        mergeApps(); loadWallpaper(); changed(); say("Backup restored.");
+    }
+
+    private void saveLayout() {
+        Layout snapshot = layout.copy();
+        disk.execute(() -> {
+            try { store.save(snapshot); }
+            catch (IOException | RuntimeException e) { main.post(() -> problem("Your changes could not be saved.")); }
+        });
+    }
+
+    private void say(String text) {
+        message.setText(text); message.setVisibility(View.VISIBLE);
+        main.removeCallbacks(clearMessage); main.postDelayed(clearMessage, 4000);
+    }
+    private void problem(String text) { Foyer.problem(this, text); say(text); }
+}

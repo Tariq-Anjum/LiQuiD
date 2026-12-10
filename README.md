@@ -1,0 +1,133 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" alt="LiQuiD" width="560">
+
+### A calm, beautiful home screen for Fire TV. Because it flows.
+
+![Free](https://img.shields.io/badge/price-free-06B6D4?style=for-the-badge)
+![No ads](https://img.shields.io/badge/ads-none-6366F1?style=for-the-badge)
+![Fire OS 7](https://img.shields.io/badge/Fire%20OS-7-D946EF?style=for-the-badge)
+![MIT License](https://img.shields.io/badge/license-MIT-FB7185?style=for-the-badge)
+
+[**⬇️ Download the app**](https://github.com/Tariq-Anjum/LiQuiD/releases/latest/download/LiQuiD.apk) · [**🚀 Install**](#-install) · [**🤖 Let an AI do it**](#-let-an-ai-agent-do-it)
+
+<img src="docs/images/home.jpg" alt="LiQuiD home screen: the time, quick buttons and a glass bar with six favourite apps" width="860">
+
+</div>
+
+## 💧 What is this?
+
+LiQuiD is a home screen (a "launcher") for Amazon Fire TV. Press **Home** and you see the time, a nice picture and **your** apps. No ads, no rows of things to buy, no account.
+
+## 👋 Who is it for?
+
+For anyone who wants their TV to open their apps and stay out of the way.
+
+## ✨ What can it do?
+
+| | |
+| --- | --- |
+| 🏠 **Your Home button** | Home opens LiQuiD instead of Amazon's screen. |
+| ⭐ **Six favourites** | Your best apps in one glass bar. Move, rename or hide any app. |
+| 🌈 **HDR in one press** | Switches between automatic HDR and always HDR. You only press Confirm. |
+| 🖼️ **Changing wallpapers** | Nature, space and cities in 4K quality, two built-in looks, or your own photo. |
+| 🪶 **Tiny** | The whole app is about 0.2 MB. |
+| 🔒 **Private** | No tracking. It uses the internet only to get wallpapers. |
+
+<div align="center">
+<img src="docs/images/hdr.jpg" alt="The HDR quick button" width="425"> <img src="docs/images/wallpaper.jpg" alt="The wallpaper menu" width="425">
+</div>
+
+## 🚀 Install
+
+You need a computer on the same Wi-Fi as your TV. It takes about five minutes.
+
+### 1. Get the TV ready
+
+1. On the TV, open **Settings → My Fire TV → About**.
+2. Press OK on your TV's name **seven times**. This unlocks **Developer options**.
+3. Go back one page, open **Developer options** and turn on **ADB debugging**. This lets your computer install the app.
+4. Open **About → Network** and write down the **IP address**, for example `192.168.1.50`.
+
+### 2. Run one line
+
+On Linux or Mac, open Terminal. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install). Put your TV's address at the end:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/install.sh | bash -s -- 192.168.1.50
+```
+
+The TV asks if it may trust your computer. Tick **Always allow** and choose **OK**. When the line says *Done*, press **Home**.
+
+> [!TIP]
+> You can turn **ADB debugging** off again when you are finished. Turn it on again to update.
+
+### 🤖 Let an AI agent do it
+
+Do step 1, then paste this into an AI agent that can run commands on your computer, such as Claude Code or Codex:
+
+```text
+Install the LiQuiD launcher on my Fire TV. Its IP address is 192.168.1.50.
+Follow https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/AGENTS.md
+```
+
+### 📦 Only the app
+
+You can also install [LiQuiD.apk](https://github.com/Tariq-Anjum/LiQuiD/releases/latest/download/LiQuiD.apk) with any sideloading app, such as Downloader. Then you open LiQuiD like a normal app: the **Home button** and the **HDR button** need the install line above, because Fire TV hides that permission.
+
+## 🎮 The remote
+
+| Press | What happens |
+| --- | --- |
+| **Down** | All your apps |
+| **Up** | Quick buttons: HDR, wallpaper, Wi-Fi, settings, more |
+| **Hold OK** or **Menu** | Move, rename, hide or add an app to favourites |
+| **Back** | Back to your first favourite |
+
+## 🔄 Update or remove
+
+To update, run the install line again. Your layout stays. To remove LiQuiD and get your old home screen back:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/install.sh | bash -s -- --uninstall 192.168.1.50
+```
+
+## 🧭 Good to know
+
+- **Tested on:** Fire TV Cube (2nd generation, 2019) with Fire OS 7. Other Fire TVs with Fire OS 7 or 8 may work but are not tested yet. Please [tell us](https://github.com/Tariq-Anjum/LiQuiD/issues) how it goes.
+- **Will not work on:** Fire TVs with Vega OS, which cannot run Android apps, and Fire OS 6 or older.
+- **The HDR button** needs the TV's language set to English.
+- **Without internet,** Home takes about five seconds.
+- **The helper:** LiQuiD uses Android's accessibility service to notice the Home button and to press the HDR menu for you. It reads the screen only in Amazon's Settings, and only after you press one of its buttons.
+- A Fire OS update from Amazon can break any launcher. Amazon's own home screen is never removed, so you can always go back.
+
+<details>
+<summary><b>🛠️ For developers</b></summary>
+
+Plain Java and Android Views, no libraries. You need a JDK (17 or newer) and an Android SDK with platform 36 and build-tools 36.0.0.
+
+```bash
+export JAVA_HOME=/path/to/jdk ANDROID_HOME=/path/to/sdk
+bash build.sh   # runs the tests, then writes dist/LiQuiD.apk
+```
+
+The first build makes your own signing key. Android only updates an app signed with the same key, so remove the official app before you install your own build.
+
+| File | Job |
+| --- | --- |
+| `Home`, `Panel`, `Tile` | Screens, menus, one app card |
+| `Guard`, `Switch` | See Amazon's home screen open and switch to ours |
+| `Walk` | Presses the rows in Amazon's Settings for HDR; never Confirm |
+| `Glass`, `Wallpaper`, `Feed` | Frosted glass, background, changing pictures |
+| `Layout`, `LayoutStore` | Favourites, order and names, saved safely |
+| `Health`, `CrashWindow` | Health check and safe mode |
+
+The app id is `local.foyer`, from the project's first name. It stays, so that updates keep everyone's layout.
+
+</details>
+
+## 📄 License
+
+[MIT](LICENSE): free to use, change and share. Thanks to the projects in [NOTICE](NOTICE.md). Wallpapers come from [Wallhaven](https://wallhaven.cc) and belong to their makers.
+
+LiQuiD is an independent project. It is not made or approved by Amazon. Fire TV is a trademark of Amazon; app names and logos in the pictures belong to their owners.

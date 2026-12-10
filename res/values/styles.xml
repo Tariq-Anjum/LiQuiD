@@ -1,0 +1,7 @@
+<resources>
+  <style name="Foyer" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+    <item name="android:windowBackground">#FF0B1020</item>
+    <item name="android:windowAnimationStyle">@null</item>
+    <item name="android:colorAccent">#FF8AB4FF</item>
+  </style>
+</resources>
