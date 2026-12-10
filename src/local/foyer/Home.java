@@ -833,7 +833,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     }
 
     private static void redraw(View view) {
-        if (view.getBackground() instanceof Glass) view.invalidate();
+        if (view.getBackground() instanceof Glass) { view.invalidate(); view.invalidateOutline(); }
         if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) redraw(((ViewGroup) view).getChildAt(i));
     }
 

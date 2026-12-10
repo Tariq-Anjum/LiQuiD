@@ -89,7 +89,8 @@ final class Tile extends FrameLayout {
 
     /** Faint frost with a brighter top, like the dock it sits in. */
     private GradientDrawable glassCard() {
-        int[] shade = Glass.look.equals("black") ? new int[]{0xff181818, 0xff0e0e0e} : new int[]{0x38ffffff, 0x14ffffff};
+        int[] shade = Glass.look.equals("black") ? new int[]{0xff181818, 0xff0e0e0e}
+                : Glass.clear() ? new int[]{0x1cffffff, 0x05ffffff} : new int[]{0x38ffffff, 0x14ffffff};
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, shade);
         g.setCornerRadius(dp(ROUND));
         return g;
@@ -178,7 +179,7 @@ final class Tile extends FrameLayout {
         name.setVisibility(banner ? INVISIBLE : VISIBLE);
         caption.setVisibility(!dock && banner && lit ? VISIBLE : INVISIBLE);
         float scale = moving ? 1.18f : lit ? 1.1f : 1f;
-        card.setElevation(lit ? dp(14) : 0); this.ring.setTranslationZ(lit ? dp(15) : 1);
+        card.setElevation(lit && !Glass.clear() ? dp(14) : 0); // A shadow would show grey through clear glass. this.ring.setTranslationZ(lit ? dp(15) : 1);
         animate().cancel();
         if (ValueAnimator.areAnimatorsEnabled()) animate().scaleX(scale).scaleY(scale).setDuration(140).start();
         else { setScaleX(scale); setScaleY(scale); }

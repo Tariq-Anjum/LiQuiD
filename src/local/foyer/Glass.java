@@ -164,9 +164,15 @@ final class Glass extends Drawable {
             return;
         }
         boolean clear = clear();
-        if (clear) fill(canvas, null, 0x1affffff, 0); // A faint frost over the moving picture.
-        else fill(canvas, picture(backdrop.soft, root, left, top, 1), 0xff000000, 0);
-        if (!clear && backdrop.sharp != null) { // The rim bends in what lies just outside the pane.
+        if (clear) { // See-through glass: no tint and no shadow, only a gloss and a bright edge. Menus keep a little shade for their text.
+            if (extra > 0) fill(canvas, null, ink(extra), 0);
+            fill(canvas, new LinearGradient(0, 0, 0, h, new int[]{0x26ffffff, 0x00ffffff, 0x0affffff}, new float[]{0, .5f, 1}, Shader.TileMode.CLAMP), 0xff000000, 0);
+            rim(canvas, new LinearGradient(0, 0, w, h, new int[]{0xd9ffffff, 0x40ffffff, 0x30ffffff, 0xa6ffffff},
+                    new float[]{0, .35f, .65f, 1}, Shader.TileMode.CLAMP), 0xff000000, 1);
+            return;
+        }
+        fill(canvas, picture(backdrop.soft, root, left, top, 1), 0xff000000, 0);
+        if (backdrop.sharp != null) { // The rim bends in what lies just outside the pane.
             BitmapShader bent = picture(backdrop.sharp, root, left, top, 1.12f);
             rim(canvas, bent, 0x50000000, 9);
             rim(canvas, bent, 0x78000000, 4);
@@ -200,7 +206,7 @@ final class Glass extends Drawable {
         canvas.drawRoundRect(box, radius - half, radius - half, paint);
     }
 
-    @Override public void getOutline(Outline outline) { outline.setRoundRect(getBounds(), radius); outline.setAlpha(.6f); }
+    @Override public void getOutline(Outline outline) { outline.setRoundRect(getBounds(), radius); outline.setAlpha(clear() && backdrop != null ? 0 : .6f); }
     @Override public void setAlpha(int alpha) { }
     @Override public void setColorFilter(ColorFilter filter) { }
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
