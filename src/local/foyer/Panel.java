@@ -1,7 +1,9 @@
 package local.foyer;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -23,13 +25,16 @@ final class Panel {
     private final String note;
     private final List<String> labels = new ArrayList<>();
     private final List<Runnable> actions = new ArrayList<>();
+    private final List<Bitmap> pictures = new ArrayList<>();
     private final List<View> rows = new ArrayList<>();
     private String typed;
     private EditText input;
     private int index;
 
     Panel(String title, String note) { this.title = title; this.note = note; }
-    Panel row(String label, Runnable action) { labels.add(label); actions.add(action); return this; }
+    Panel row(String label, Runnable action) { return row(label, null, action); }
+    /** A choice with a small picture before its name. */
+    Panel row(String label, Bitmap picture, Runnable action) { labels.add(label); pictures.add(picture); actions.add(action); return this; }
     /** Adds a text field; its keyboard's Done button runs the first choice. */
     Panel field(String value) { typed = value; return this; }
     boolean hasField() { return typed != null; }
@@ -59,6 +64,12 @@ final class Panel {
         TextView row = text(c, labels.get(position), 18);
         row.setTypeface(Typeface.DEFAULT_BOLD); row.setSingleLine(); row.setEllipsize(TextUtils.TruncateAt.END);
         dress(row);
+        Bitmap picture = pictures.get(position);
+        if (picture != null) {
+            BitmapDrawable small = new BitmapDrawable(c.getResources(), picture);
+            small.setBounds(0, 0, dp(c, 64), dp(c, 36));
+            row.setCompoundDrawablesRelative(small, null, null, null); row.setCompoundDrawablePadding(dp(c, 12));
+        }
         row.setOnClickListener(view -> { index = position; actions.get(position).run(); });
         rows.add(row);
         return row;

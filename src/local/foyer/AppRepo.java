@@ -12,6 +12,7 @@ import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -65,22 +66,34 @@ final class AppRepo {
         });
     }
 
-    /** glass: the app's icon or the pack's logo, never a banner, as banners cover the glass. */
-    void pictures(List<App> ordered, int width, int height, boolean glass, String packName, Listener listener) {
+    /**
+     * glass: the app's icon or a pack's logo, never a banner, as banners cover the glass. packName: the pack chosen
+     * for all apps, tried first, then any other installed pack. choices: icons picked by hand for single apps.
+     */
+    void pictures(List<App> ordered, int width, int height, boolean glass, String packName, Map<String, String> choices, Listener listener) {
         int token = generation;
         worker.execute(() -> {
-            IconPack pack = glass ? IconPack.load(context, packName) : null;
+            Map<String, IconPack> packs = new HashMap<>();
+            List<IconPack> automatic = new ArrayList<>();
+            if (glass && !packName.isEmpty()) {
+                List<String> names = new ArrayList<>(IconPack.installed(context).keySet());
+                names.remove(packName); names.add(0, packName);
+                for (String name : names) { IconPack pack = pack(packs, name); if (pack != null) automatic.add(pack); }
+            }
             for (App app : ordered) {
                 if (token != generation) return;
-                int kind = Tile.ICON;
-                Bitmap bitmap = null;
-                int logo = pack == null ? 0 : pack.resource(app.pkg, app.activity.activityInfo.name);
-                if (logo != 0 && (bitmap = picture(pack.res, logo, width, height)) != null) kind = Tile.LOGO;
+                String choice = choices.get(app.pkg);
+                boolean own = "app".equals(choice);
+                int kind = Tile.LOGO;
+                Bitmap bitmap = chosen(app.pkg, choice, packs, width, height);
+                for (int i = 0; bitmap == null && !own && i < automatic.size(); i++) {
+                    int logo = automatic.get(i).resource(app.pkg, app.activity.activityInfo.name);
+                    if (logo != 0) bitmap = picture(automatic.get(i).res, logo, width, height);
+                }
                 boolean hasBanner = app.activity.activityInfo.banner != 0 || app.info.banner != 0;
-                if (bitmap == null && glass && hasBanner && (bitmap = logo(picture(app, true, width, height))) != null) kind = Tile.LOGO;
-                boolean banner = !glass && hasBanner;
-                if (bitmap == null && banner && (bitmap = picture(app, true, width, height)) != null) kind = Tile.BANNER;
-                if (bitmap == null) bitmap = picture(app, false, height, height);
+                if (bitmap == null && glass && !own && hasBanner) bitmap = logo(picture(app, true, width, height));
+                if (bitmap == null && !glass && hasBanner && (bitmap = picture(app, true, width, height)) != null) kind = Tile.BANNER;
+                if (bitmap == null) { bitmap = picture(app, false, height, height); kind = Tile.ICON; }
                 Bitmap result = bitmap;
                 int shown = kind;
                 main.post(() -> {
@@ -88,6 +101,33 @@ final class AppRepo {
                 });
             }
         });
+    }
+
+    private IconPack pack(Map<String, IconPack> packs, String name) {
+        if (!packs.containsKey(name)) packs.put(name, IconPack.load(context, name));
+        return packs.get(name);
+    }
+
+    /** An icon picked by hand: a picture file, or one from a pack. Null when there is none or it is gone. */
+    private Bitmap chosen(String app, String choice, Map<String, IconPack> packs, int width, int height) {
+        if (choice == null || choice.equals("app")) return null;
+        if (choice.equals("file")) {
+            File file = iconFile(context, app);
+            Bitmap raw = file.exists() ? BitmapFactory.decodeFile(file.getPath()) : null; // Saved by us at 640x360 or less.
+            return raw == null ? null : ImageFiles.fit(raw, width, height);
+        }
+        int slash = choice.indexOf('/');
+        IconPack pack = pack(packs, choice.substring(0, slash));
+        int resource = pack == null ? 0 : pack.resource(choice.substring(slash + 1));
+        return resource == 0 ? null : picture(pack.res, resource, width, height);
+    }
+
+    static File iconFile(Context c, String app) { return new File(new File(c.getFilesDir(), "icons"), app + ".png"); }
+
+    /** A pack picture at the given size, for choosing icons by hand. Slow. */
+    static Bitmap preview(IconPack pack, String name, int width, int height) {
+        int resource = pack.resource(name);
+        return resource == 0 ? null : picture(pack.res, resource, width, height);
     }
 
     private List<App> query() {

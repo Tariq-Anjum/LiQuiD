@@ -49,7 +49,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     static boolean leftForApp;
     private static Home shown;
     private enum Screen { HOME, APPS, HIDDEN }
-    private static final int PHOTO = 1, SAVE = 2, RESTORE = 3, VIDEO = 4, READ = 5, COLUMNS = 6;
+    private static final int PHOTO = 1, SAVE = 2, RESTORE = 3, VIDEO = 4, READ = 5, ICON = 6, COLUMNS = 6;
     private static final int SIDE = 48, TOP = 30, GRID = 6 * Tile.WIDTH; // The outer 5% can be cut off by a TV.
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService disk = Executors.newSingleThreadExecutor();
@@ -84,6 +84,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     private volatile boolean going; // Read by a video download, which stops when Home is left.
     private Live live;
     private TextView weatherLine;
+    private String iconApp; // The app a picture is being chosen for.
     private boolean okDown;
     private int photoGeneration;
     private static volatile String shownKey; // Which picture Glass.backdrop holds, so an unchanged one is not read again.
@@ -217,7 +218,7 @@ public final class Home extends Activity implements AppRepo.Listener {
             if (apps.containsKey(pkg) && !pictures.containsKey(pkg)) missing.add(apps.get(pkg));
         for (AppRepo.App app : found)
             if (!layout.favourites.contains(app.pkg) && !pictures.containsKey(app.pkg)) missing.add(app);
-        repo.pictures(missing, dp(Tile.CARD_W * 1.12f), dp(Tile.CARD_H * 1.12f), glass(), layout.pack, this); // Sharp when lifted.
+        repo.pictures(missing, dp(Tile.CARD_W * 1.12f), dp(Tile.CARD_H * 1.12f), glass(), layout.pack, new HashMap<>(layout.iconChoice), this); // Sharp when lifted.
     }
 
     @Override public void picture(String pkg, Bitmap bitmap, int kind) {
@@ -523,6 +524,7 @@ public final class Home extends Activity implements AppRepo.Listener {
         Panel menu = new Panel(label(pkg), null);
         if (!hidden) menu.row("Move", () -> { moving = pkg; closeAll(); });
         menu.row("Rename", () -> rename(pkg));
+        menu.row("Change icon", () -> iconFor(pkg));
         if (layout.favourites.contains(pkg)) menu.row("Remove from favourites", () -> { layout.favourites.remove(pkg); changed(); });
         else menu.row("Add to favourites", () -> addFavourite(pkg));
         menu.row(hidden ? "Show" : "Hide", () -> {
@@ -646,6 +648,54 @@ public final class Home extends Activity implements AppRepo.Listener {
         if (request != READ) return;
         if (results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED) wallpaper("album");
         else say("LiQuiD needs to see the TV's photos to show them.");
+    }
+
+    private void iconFor(String pkg) {
+        String choice = layout.iconChoice.get(pkg);
+        Panel panel = new Panel("Icon for " + label(pkg), null);
+        panel.row(tick("Automatic", choice == null), () -> chooseIcon(pkg, null));
+        panel.row(tick("The app's own icon", "app".equals(choice)), () -> chooseIcon(pkg, "app"));
+        panel.row(tick("A picture on the TV\u2026", "file".equals(choice)), () -> {
+            iconApp = pkg; pick(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), ICON);
+        });
+        IconPack.installed(this).forEach((pack, name) -> panel.row("Find in " + name + "\u2026", () -> findIcon(pkg, pack, name)));
+        open(panel);
+    }
+
+    private void findIcon(String pkg, String pack, String packName) {
+        Panel panel = new Panel(packName, "Type part of a name, then choose Search.").field(label(pkg));
+        panel.row("Search", () -> {
+            String words = panel.typed().trim();
+            say("Searching\u2026");
+            int w = dp(64), h = dp(36);
+            disk.execute(() -> {
+                IconPack loaded = IconPack.load(this, pack);
+                List<String> found = loaded == null ? new ArrayList<>() : loaded.search(words, 7);
+                List<Bitmap> previews = new ArrayList<>();
+                for (String name : found) previews.add(AppRepo.preview(loaded, name, w, h));
+                main.post(() -> iconResults(pkg, pack, packName, found, previews));
+            });
+        });
+        open(panel.row("Cancel", this::close));
+    }
+
+    private void iconResults(String pkg, String pack, String packName, List<String> found, List<Bitmap> previews) {
+        if (isDestroyed()) return;
+        clearMessage.run();
+        if (found.isEmpty()) { say("Nothing has that name. Try fewer letters."); return; }
+        Panel panel = new Panel(packName, null);
+        for (int i = 0; i < found.size(); i++) {
+            String name = found.get(i);
+            panel.row(name.replace('_', ' '), previews.get(i), () -> chooseIcon(pkg, pack + "/" + name));
+        }
+        open(panel.row("Cancel", this::close));
+    }
+
+    private void chooseIcon(String pkg, String choice) {
+        if (choice == null) layout.iconChoice.remove(pkg); else layout.iconChoice.put(pkg, choice);
+        pictures.remove(pkg); kinds.remove(pkg);
+        changed();
+        if (apps.containsKey(pkg)) loadPictures(new ArrayList<>(apps.values()));
     }
 
     private void iconPanel() {
@@ -834,6 +884,11 @@ public final class Home extends Activity implements AppRepo.Listener {
 
     /** Runs off the main thread; returns what to do on it afterwards. */
     private Runnable transfer(int request, Uri uri, Layout snapshot) throws IOException {
+        if (request == ICON && iconApp != null) {
+            String app = iconApp;
+            ImageFiles.importIcon(this, uri, AppRepo.iconFile(this, app));
+            return () -> { if (!isDestroyed()) chooseIcon(app, "file"); };
+        }
         if (request == VIDEO) {
             Video.importVideo(this, uri);
             return () -> { if (!isDestroyed()) { clearMessage.run(); wallpaper("video"); } };

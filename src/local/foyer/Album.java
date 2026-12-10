@@ -62,7 +62,7 @@ final class Album {
         File picked = fresh.get(new Random().nextInt(fresh.size()));
         seen.add(picked.getPath()); // Also when it fails, so one broken file cannot stop the slideshow.
         p.edit().putString("seen", String.join("\n", seen.subList(Math.max(0, seen.size() - REMEMBER), seen.size()))).apply();
-        ImageFiles.importPicture(c, Uri.fromFile(picked), current(c));
+        ImageFiles.importPicture(c, Uri.fromFile(picked), current(c), true);
         p.edit().putLong("changed", now).apply();
         return true;
     }

@@ -35,7 +35,7 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | 🧸 **Kids wallpapers** | Bright cartoon scenes drawn by LiQuiD itself, including the planets with their names. Nothing comes from the internet. |
 | 🎬 **Moving wallpapers** | Apple TV's slow aerial videos, or your own video. Silent, and only while the home screen shows. |
 | 🪶 **Tiny** | The whole app is about 0.2 MB. |
-| 💎 **Glass icons** | App icons sit on clear glass. Install a free icon pack (made for Projectivy, Nova and others) and LiQuiD uses its logos; for other apps it cuts a see-through logo from the app's own banner. |
+| 💎 **Glass icons** | App icons sit on clear glass. Install a free icon pack (made for Projectivy, Nova and others) and LiQuiD uses its logos; for other apps it cuts a see-through logo from the app's own banner. Hold OK on an app and choose **Change icon** to pick any logo from any installed pack, or your own picture. |
 | ⛅ **Weather** | Today's weather under the clock. You type your city once; no account. |
 | 🔒 **Private** | No tracking. It uses the internet only for wallpapers and, if you turn it on, the weather. |
 

@@ -20,6 +20,8 @@ final class Layout {
     final List<String> favourites = new ArrayList<>();
     final Set<String> hidden = new HashSet<>();
     final Map<String, String> names = new HashMap<>();
+    /** A chosen icon per app: "app" (its own), "file" (a picture), or "pack.name/drawable" from an icon pack. */
+    final Map<String, String> iconChoice = new HashMap<>();
     static final List<Integer> TIMES = Arrays.asList(20, 60, 1440, 0);
     String wallpaper = "nature";
     int every = 60; // Minutes between changing wallpapers; 0 = after a restart.
@@ -33,6 +35,7 @@ final class Layout {
         result.favourites.addAll(favourites);
         result.hidden.addAll(hidden);
         result.names.putAll(names);
+        result.iconChoice.putAll(iconChoice);
         result.wallpaper = wallpaper;
         result.every = every;
         result.icons = icons;
@@ -105,6 +108,7 @@ final class Layout {
         p.setProperty("icons", icons);
         p.setProperty("pack", pack);
         names.forEach((pkg, name) -> p.setProperty("name." + pkg, name));
+        iconChoice.forEach((pkg, icon) -> p.setProperty("icon." + pkg, icon));
         return p;
     }
 
@@ -146,12 +150,23 @@ final class Layout {
 
     private static void readProperty(Layout l, Properties p, String key) throws IOException {
         if (Arrays.asList("version", "initialized", "order", "favourites", "hidden", "wallpaper", "every", "icons", "pack").contains(key)) return;
+        if (key.startsWith("icon.")) {
+            String pkg = key.substring(5), icon = p.getProperty(key);
+            if (!l.order.contains(pkg) || !validIcon(icon)) throw new IOException("Invalid app icon");
+            l.iconChoice.put(pkg, icon);
+            return;
+        }
         if (!key.startsWith("name.")) throw new IOException("Unknown layout field");
         String pkg = key.substring(5);
         String name = p.getProperty(key);
         if (!l.order.contains(pkg) || name.isEmpty() || name.length() > 160 || hasBadControl(name))
             throw new IOException("Invalid app name");
         l.names.put(pkg, name);
+    }
+
+    static boolean validIcon(String icon) {
+        return icon.equals("app") || icon.equals("file")
+                || icon.length() < 290 && icon.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+/[a-z0-9_]{1,100}");
     }
 
     private static boolean hasBadControl(String text) {

@@ -33,9 +33,12 @@ final class ImageFiles {
 
     static File photo(Context c) { return new File(c.getFilesDir(), "wallpaper.jpg"); }
 
-    static void importPhoto(Context c, Uri uri) throws IOException { importPicture(c, uri, photo(c)); }
+    static void importPhoto(Context c, Uri uri) throws IOException { importPicture(c, uri, photo(c), true); }
 
-    static void importPicture(Context c, Uri uri, File target) throws IOException {
+    static void importPicture(Context c, Uri uri, File target) throws IOException { importPicture(c, uri, target, false); }
+
+    /** framed: a photo that is not wide is shown whole over a soft blurred copy of itself, instead of being cut. */
+    static void importPicture(Context c, Uri uri, File target, boolean framed) throws IOException {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         try (InputStream in = c.getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(in, null, options); }
@@ -49,8 +52,56 @@ final class ImageFiles {
         Bitmap raw;
         try (InputStream in = c.getContentResolver().openInputStream(uri)) { raw = BitmapFactory.decodeStream(in, null, options); }
         if (raw == null) throw new IOException("Unsupported photo");
-        try { saveCrop(c, raw, target); }
-        finally { raw.recycle(); }
+        try {
+            float shape = raw.getWidth() / (float) raw.getHeight();
+            if (framed && (shape < 1.6f || shape > 1.95f)) saveFramed(c, raw, target); else saveCrop(c, raw, target);
+        } finally { raw.recycle(); }
+    }
+
+    private static void saveFramed(Context c, Bitmap raw, File target) throws IOException {
+        Bitmap frame = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+        try {
+            Canvas canvas = new Canvas(frame);
+            Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
+            Bitmap tiny = Bitmap.createScaledBitmap(raw, 32, Math.max(1, Math.round(32f * raw.getHeight() / raw.getWidth())), true);
+            float fill = Math.max(1920f / tiny.getWidth(), 1080f / tiny.getHeight());
+            int fw = Math.round(tiny.getWidth() * fill), fh = Math.round(tiny.getHeight() * fill);
+            canvas.drawBitmap(tiny, null, new Rect((1920 - fw) / 2, (1080 - fh) / 2, (1920 + fw) / 2, (1080 + fh) / 2), smooth);
+            tiny.recycle();
+            canvas.drawColor(0x66000000); // The soft copy stays behind the photo itself.
+            float fit = Math.min(1920f / raw.getWidth(), 1080f / raw.getHeight());
+            int w = Math.round(raw.getWidth() * fit), h = Math.round(raw.getHeight() * fit);
+            canvas.drawBitmap(raw, null, new Rect((1920 - w) / 2, (1080 - h) / 2, (1920 + w) / 2, (1080 + h) / 2), smooth);
+            save(c, frame, target, Bitmap.CompressFormat.JPEG);
+        } finally { frame.recycle(); }
+    }
+
+    /** An app icon chosen by the user: kept whole, with any see-through parts, at most 640x360. */
+    static void importIcon(Context c, Uri uri, File target) throws IOException {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        try (InputStream in = c.getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(in, null, options); }
+        if (options.outWidth < 1 || options.outHeight < 1 || (long) options.outWidth * options.outHeight > 120000000L) throw new IOException("Unsupported picture");
+        options.inSampleSize = sample(options.outWidth, options.outHeight, 640, 360);
+        options.inJustDecodeBounds = false;
+        Bitmap raw;
+        try (InputStream in = c.getContentResolver().openInputStream(uri)) { raw = BitmapFactory.decodeStream(in, null, options); }
+        if (raw == null) throw new IOException("Unsupported picture");
+        float scale = Math.min(1, Math.min(640f / raw.getWidth(), 360f / raw.getHeight()));
+        Bitmap small = Bitmap.createScaledBitmap(raw, Math.max(1, Math.round(raw.getWidth() * scale)), Math.max(1, Math.round(raw.getHeight() * scale)), true);
+        try { save(c, small, target, Bitmap.CompressFormat.PNG); }
+        finally { if (small != raw) small.recycle(); raw.recycle(); }
+    }
+
+    private static void save(Context c, Bitmap bitmap, File target, Bitmap.CompressFormat format) throws IOException {
+        File parent = target.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) throw new IOException("Folder could not be made");
+        File temp = new File(parent, target.getName() + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(temp)) {
+            if (!bitmap.compress(format, 92, out)) throw new IOException("Picture could not be saved");
+            out.flush(); out.getFD().sync();
+        }
+        Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
 
     static void saveCrop(Context c, Bitmap raw, File target) throws IOException {
