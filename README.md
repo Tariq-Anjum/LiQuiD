@@ -39,6 +39,11 @@ For anyone who wants their TV to open their apps and stay out of the way.
 <img src="docs/images/hdr.jpg" alt="The HDR quick button" width="425"> <img src="docs/images/wallpaper.jpg" alt="The wallpaper menu" width="425">
 </div>
 
+<div align="center">
+<img src="docs/images/live.webp" alt="A moving Apple aerial video of a lake behind the LiQuiD home screen, filmed on a real TV" width="860">
+<br><sub>Moving wallpaper, filmed with a phone (screenshots on Fire TV can't capture video).</sub>
+</div>
+
 ## 🚀 Install
 
 You need a computer on the same Wi-Fi as your TV. It takes about five minutes.
