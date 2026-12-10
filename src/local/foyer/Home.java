@@ -262,6 +262,7 @@ public final class Home extends Activity implements AppRepo.Listener {
 
     private void render() {
         page.removeAllViews(); tiles.clear(); current.clear(); buttons.clear(); buttonActions.clear(); tag = null;
+        Glass.look = layout.look;
         boolean home = screen == Screen.HOME, menu = !panels.isEmpty();
         wallpaper.frost(!home);
         playLive();
@@ -556,6 +557,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     private void morePanel() {
         open(new Panel("More", null)
                 .row("Display and sound", () -> walk(Walk.displayAndSound()))
+                .row("Look", this::lookPanel)
                 .row("App icons", this::iconPanel)
                 .row("Weather", this::weatherPanel)
                 .row("Hidden apps", () -> { panels.clear(); show(Screen.HIDDEN); })
@@ -700,6 +702,13 @@ public final class Home extends Activity implements AppRepo.Listener {
         pictures.remove(pkg); kinds.remove(pkg);
         changed();
         if (apps.containsKey(pkg)) loadPictures(new ArrayList<>(apps.values()));
+    }
+
+    private void lookPanel() {
+        String[][] looks = {{"auto", "Automatic"}, {"frosted", "Frosted"}, {"clear", "Clear"}, {"black", "Black"}, {"colour", "Wallpaper colour"}};
+        Panel panel = new Panel("Look", "For the app bar, top bar, app tiles and menus. Automatic: frosted over pictures, clear over video.");
+        for (String[] look : looks) panel.row(tick(look[1], layout.look.equals(look[0])), () -> { layout.look = look[0]; changed(); });
+        open(panel);
     }
 
     private void iconPanel() {

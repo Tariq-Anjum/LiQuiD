@@ -70,11 +70,11 @@ public final class LayoutTest {
         Layout kept = Layout.parse(old);
         Checks.that(kept.wallpaper.equals("nature") && kept.every == 60 && kept.favourites.equals(l.favourites) && kept.names.equals(l.names), "1.0 layout is kept");
         Checks.that(kept.icons.equals("glass") && kept.pack.isEmpty(), "older layouts get glass icons");
-        Layout styled = l.copy(); styled.icons = "banners"; styled.pack = "dev.projectivy.blueprint.app"; styled.wallpaper = "kids";
+        Layout styled = l.copy(); styled.icons = "banners"; styled.pack = "dev.projectivy.blueprint.app"; styled.wallpaper = "kids"; styled.look = "black";
         Layout back = Layout.parse(styled.properties());
         styled.iconChoice.put("com.netflix.ninja", "dev.projectivy.blueprint.app/netflix"); styled.iconChoice.put("org.example.app", "file");
         Checks.that(Layout.parse(styled.properties()).iconChoice.equals(styled.iconChoice), "chosen icons kept");
-        Checks.that(back.icons.equals("banners") && back.pack.equals(styled.pack) && back.wallpaper.equals("kids"), "icon style, pack and kids kept");
+        Checks.that(back.icons.equals("banners") && back.pack.equals(styled.pack) && back.wallpaper.equals("kids") && back.look.equals("black"), "icon style, pack and kids kept");
         System.out.println("LayoutTest PASS (" + Checks.count + " checks)");
     }
 
@@ -83,7 +83,7 @@ public final class LayoutTest {
                 {"order", "org.example.app,org.example.app"}, {"extra", "value"},
                 {"favourites", String.join(",", Layout.FIRST) + ",org.example.app"},
                 {"name.com.unknown.app", "bad"}, {"order", "../escape"},
-                {"name.com.netflix.ninja", "bad\u0000name"}, {"initialized", "maybe"}, {"icons", "big"}, {"pack", "../x"}, {"icon.com.netflix.ninja", "../evil"}, {"icon.com.unknown.app", "app"}};
+                {"name.com.netflix.ninja", "bad\u0000name"}, {"initialized", "maybe"}, {"icons", "big"}, {"pack", "../x"}, {"look", "neon"}, {"icon.com.netflix.ninja", "../evil"}, {"icon.com.unknown.app", "app"}};
         for (String[] change : mutations) {
             Properties p = l.properties(); p.setProperty(change[0], change[1]);
             Checks.rejects(() -> Layout.parse(p), "reject " + change[0]);

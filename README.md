@@ -36,6 +36,7 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | 🎬 **Moving wallpapers** | Apple TV's slow aerial videos, or your own videos. Silent, and only while the home screen shows. |
 | 🪶 **Tiny** | The whole app is about 0.2 MB. |
 | 💎 **Glass icons** | App icons sit on clear glass. Install a free icon pack (made for Projectivy, Nova and others) and LiQuiD uses its logos; for other apps it cuts a see-through logo from the app's own banner. Hold OK on an app and choose **Change icon** to pick any logo from any installed pack, or your own picture. |
+| 🎨 **Looks** | Frosted, clear, OLED black, or tinted with the wallpaper's own colour. Automatic picks frosted over pictures and clear over video. |
 | ⛅ **Weather** | Today's weather under the clock. You type your city once; no account. |
 | 🔒 **Private** | No tracking. It uses the internet only for wallpapers and, if you turn it on, the weather. |
 

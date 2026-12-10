@@ -85,7 +85,8 @@ final class Tile extends FrameLayout {
 
     /** Faint frost with a brighter top, like the dock it sits in. */
     private GradientDrawable glassCard() {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x38ffffff, 0x14ffffff});
+        int[] shade = Glass.look.equals("black") ? new int[]{0xff181818, 0xff0e0e0e} : new int[]{0x38ffffff, 0x14ffffff};
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, shade);
         g.setCornerRadius(dp(ROUND));
         return g;
     }

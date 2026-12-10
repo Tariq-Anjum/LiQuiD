@@ -29,6 +29,7 @@ final class Glass extends Drawable {
         final Bitmap soft;
         final float tint;
         final float shade;
+        final int accent; // The wallpaper's main colour, dark enough for white text, for the Wallpaper colour look.
 
         /** Slow: call it off the main thread. */
         Backdrop(Bitmap sharp) {
@@ -45,10 +46,24 @@ final class Glass extends Drawable {
             if (small != sharp && small != exact) small.recycle();
             if (exact != sharp) exact.recycle();
             blur(pixels, W, H, SPREAD);
+            accent = accent(pixels);
             tint = Math.max(.30f, veil(brightest(pixels, W, H) + 20)); // 20: the sheen on top.
             shade = Math.max(.12f, veil(brightest(pixels, W / 2, H / 3)));
             for (int i = 0; i < pixels.length; i++) pixels[i] = vivid(pixels[i]);
             soft = Bitmap.createBitmap(pixels, W, H, Bitmap.Config.ARGB_8888);
+        }
+
+        private static int accent(int[] pixels) {
+            float[] hsv = new float[3];
+            double x = 0, y = 0, strength = 0;
+            for (int p : pixels) {
+                android.graphics.Color.colorToHSV(p, hsv);
+                float weight = hsv[1] * hsv[2];
+                x += Math.cos(Math.toRadians(hsv[0])) * weight; y += Math.sin(Math.toRadians(hsv[0])) * weight; strength += weight;
+            }
+            float hue = (float) ((Math.toDegrees(Math.atan2(y, x)) + 360) % 360);
+            float saturation = (float) Math.min(.65, strength / pixels.length * 1.8);
+            return android.graphics.Color.HSVToColor(0xdc, new float[]{hue, saturation, .30f});
         }
 
         /** How much dark ink brings this brightness down to where near-white text has 4.5:1 contrast. */
@@ -103,6 +118,10 @@ final class Glass extends Drawable {
     static Backdrop backdrop;
     /** A video plays underneath: show it through clear tinted glass, as a blurred still would stand out against it. */
     static boolean live;
+    /** auto (frosted over pictures, clear over video), frosted, clear, black or colour: chosen in More, Look. */
+    static String look = "auto";
+
+    static boolean clear() { return look.equals("clear") || look.equals("auto") && live; }
     private final View view;
     private final float radius;
     private final float unit;
@@ -132,9 +151,22 @@ final class Glass extends Drawable {
             left += root.getLeft(); top += root.getTop(); root = (View) root.getParent();
         }
         float w = getBounds().width(), h = getBounds().height();
-        if (live) fill(canvas, null, 0x1affffff, 0); // A faint frost over the moving picture.
+        if (look.equals("black")) { // Solid black for OLED screens, with only a faint edge.
+            fill(canvas, null, 0xf5000000, 0);
+            rim(canvas, null, 0x2effffff, 1);
+            return;
+        }
+        if (look.equals("colour")) {
+            fill(canvas, null, backdrop.accent, 0);
+            fill(canvas, new LinearGradient(0, 0, 0, h, new int[]{0x2effffff, 0x0cffffff, 0x14ffffff}, new float[]{0, .45f, 1}, Shader.TileMode.CLAMP), 0xff000000, 0);
+            rim(canvas, new LinearGradient(0, 0, w, h, new int[]{0xb3ffffff, 0x30ffffff, 0x24ffffff, 0x80ffffff},
+                    new float[]{0, .35f, .65f, 1}, Shader.TileMode.CLAMP), 0xff000000, 1);
+            return;
+        }
+        boolean clear = clear();
+        if (clear) fill(canvas, null, 0x1affffff, 0); // A faint frost over the moving picture.
         else fill(canvas, picture(backdrop.soft, root, left, top, 1), 0xff000000, 0);
-        if (!live && backdrop.sharp != null) { // The rim bends in what lies just outside the pane.
+        if (!clear && backdrop.sharp != null) { // The rim bends in what lies just outside the pane.
             BitmapShader bent = picture(backdrop.sharp, root, left, top, 1.12f);
             rim(canvas, bent, 0x50000000, 9);
             rim(canvas, bent, 0x78000000, 4);
