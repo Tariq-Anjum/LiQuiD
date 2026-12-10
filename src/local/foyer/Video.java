@@ -1,24 +1,38 @@
 package local.foyer;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.media.MediaMetadataRetriever;
-import android.net.Uri;
+import android.os.Environment;
+import android.os.SystemClock;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.List;
 
-/** The owner's own video wallpaper, and the still picture every video shows before it starts. */
+/** My video: videos on the TV (Download, Movies, DCIM), one at a time, and the still every video shows before it starts. */
 final class Video {
-    private static final long MOST = 2_000_000_000L;
+    private static final List<String> VIDEOS = Arrays.asList(".mp4", ".mkv", ".webm", ".mov", ".3gp", ".m4v");
     private Video() { }
 
-    static File mine(Context c) { return new File(c.getFilesDir(), "video.mp4"); }
+    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("video", Context.MODE_PRIVATE); }
+    static File mine(Context c) { return new File(prefs(c).getString("file", "/nonexistent")); }
     static File mineStill(Context c) { return new File(c.getFilesDir(), "video.jpg"); }
+
+    /** Slow. Moves on to another video when it is time, or when asked. False when the TV has no videos. */
+    static boolean turn(Context c, int every, boolean force) throws IOException {
+        SharedPreferences p = prefs(c);
+        long now = System.currentTimeMillis();
+        boolean first = !mine(c).exists() || !mineStill(c).exists();
+        if (!force && !first && !Feed.due(p.getLong("changed", 0), now, SystemClock.elapsedRealtime(), every)) return true;
+        List<File> videos = Album.find(VIDEOS, Environment.DIRECTORY_DOWNLOADS, Environment.DIRECTORY_MOVIES, Environment.DIRECTORY_DCIM);
+        if (videos.isEmpty()) return false;
+        File picked = Album.pick(p, videos);
+        still(c, picked, mineStill(c));
+        p.edit().putString("file", picked.getPath()).putLong("changed", now).apply();
+        return true;
+    }
 
     /** Slow. The first frame, so the switch from picture to moving picture cannot be seen. */
     static void still(Context c, File video, File target) throws IOException {
@@ -31,23 +45,5 @@ final class Video {
             try { ImageFiles.saveCrop(c, frame, target); } finally { frame.recycle(); }
         } catch (RuntimeException e) { throw new IOException("The video could not be read", e); }
         finally { reader.release(); }
-    }
-
-    /** Slow: copies the chosen video, checks it and makes its still picture. */
-    static void importVideo(Context c, Uri uri) throws IOException {
-        File temp = new File(c.getFilesDir(), "video.tmp");
-        try {
-            try (InputStream in = c.getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(temp)) {
-                if (in == null) throw new IOException("File could not open");
-                byte[] part = new byte[65536];
-                long total = 0;
-                for (int n = in.read(part); n >= 0; n = in.read(part)) {
-                    if ((total += n) > MOST) throw new IOException("Video too large");
-                    out.write(part, 0, n);
-                }
-            }
-            still(c, temp, mineStill(c));
-            Files.move(temp.toPath(), mine(c).toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } finally { if (temp.exists() && !temp.delete()) temp.deleteOnExit(); }
     }
 }

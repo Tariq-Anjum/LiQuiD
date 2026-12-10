@@ -144,7 +144,8 @@ final class Layout {
     private static String wallpaper(String name) throws IOException {
         if (name.equals("hills")) return "nature"; // Version 1.0 drew these three itself.
         if (name.equals("graphite") || name.equals("midnight")) return "aurora";
-        if (!Arrays.asList("nature", "space", "city", "kids", "album", "aurora", "black", "photo", "aerial", "video").contains(name)) throw new IOException("Unknown wallpaper");
+        if (name.equals("album")) return "photo"; // A test build named the photo slideshow so.
+        if (!Arrays.asList("nature", "space", "city", "kids", "aurora", "black", "photo", "aerial", "video").contains(name)) throw new IOException("Unknown wallpaper");
         return name;
     }
 

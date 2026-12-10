@@ -31,9 +31,7 @@ final class ImageFiles {
         return small;
     }
 
-    static File photo(Context c) { return new File(c.getFilesDir(), "wallpaper.jpg"); }
 
-    static void importPhoto(Context c, Uri uri) throws IOException { importPicture(c, uri, photo(c), true); }
 
     static void importPicture(Context c, Uri uri, File target) throws IOException { importPicture(c, uri, target, false); }
 

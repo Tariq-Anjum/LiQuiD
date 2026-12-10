@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +22,7 @@ import java.util.List;
 /** Every menu in Foyer: a sheet of glass at the right with a title, optional plain text and a column of choices. */
 final class Panel {
     static final int WIDTH = 372;
-    private static final int ROW = 46;
+    private static final int ROW = 46, MOST_ROWS = 8;
     private final String title;
     private final String note;
     private final List<String> labels = new ArrayList<>();
@@ -57,7 +58,16 @@ final class Panel {
         }
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, dp(c, ROW)); gap.topMargin = dp(c, 8);
         if (hasField()) sheet.addView(field(c), gap);
-        for (int i = 0; i < labels.size(); i++) sheet.addView(row(c, i), i == 0 ? gap : new LinearLayout.LayoutParams(-1, dp(c, ROW)));
+        // Long menus scroll: the TV is 540 dp tall, and the chosen row is always brought into view.
+        LinearLayout list = new LinearLayout(c); list.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < labels.size(); i++) list.addView(row(c, i), new LinearLayout.LayoutParams(-1, dp(c, ROW)));
+        ScrollView scroll = new ScrollView(c);
+        scroll.setVerticalScrollBarEnabled(false); scroll.setFocusable(false); scroll.setClipToPadding(false);
+        scroll.addView(list);
+        int shown = Math.min(labels.size(), MOST_ROWS - (note == null ? 0 : 2) - (hasField() ? 1 : 0));
+        LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(-1, dp(c, ROW * Math.max(1, shown)));
+        space.topMargin = dp(c, 8);
+        sheet.addView(scroll, space);
         return sheet;
     }
 

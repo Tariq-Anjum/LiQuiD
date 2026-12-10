@@ -36,6 +36,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -49,7 +50,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     static boolean leftForApp;
     private static Home shown;
     private enum Screen { HOME, APPS, HIDDEN }
-    private static final int PHOTO = 1, SAVE = 2, RESTORE = 3, VIDEO = 4, READ = 5, ICON = 6, COLUMNS = 6;
+    private static final int SAVE = 2, RESTORE = 3, READ = 5, ICON = 6, COLUMNS = 6;
     private static final int SIDE = 48, TOP = 30, GRID = 6 * Tile.WIDTH; // The outer 5% can be cut off by a TV.
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService disk = Executors.newSingleThreadExecutor();
@@ -638,16 +639,19 @@ public final class Home extends Activity implements AppRepo.Listener {
         open(panel.row("Cancel", this::close));
     }
 
-    /** Photos sent to the TV need permission to read its storage, asked for once. */
-    private void album() {
-        if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) wallpaper("album");
-        else requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, READ);
+    private String wantedKind; // "photo" or "video" while the TV asks for permission.
+
+    /** My photo and My video read the TV's own folders, which needs permission, asked for once. */
+    private void mine(String kind) {
+        if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) { wallpaper(kind); return; }
+        wantedKind = kind;
+        requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, READ);
     }
 
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
-        if (request != READ) return;
-        if (results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED) wallpaper("album");
-        else say("LiQuiD needs to see the TV's photos to show them.");
+        if (request != READ || wantedKind == null) return;
+        if (results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED) wallpaper(wantedKind);
+        else say("LiQuiD needs to see the TV's photos and videos to show them.");
     }
 
     private void iconFor(String pkg) {
@@ -722,11 +726,10 @@ public final class Home extends Activity implements AppRepo.Listener {
             wallpaper("aerial");
             if (!Aerial.current(this).exists()) say("The first video is on its way. It is about 170 MB, so it can take a few minutes.");
         });
-        panel.row(tick("My photo", layout.wallpaper.equals("photo")), () -> pick(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), PHOTO));
-        panel.row(tick("Phone photos", layout.wallpaper.equals("album")), this::album);
-        panel.row(tick("My video", layout.wallpaper.equals("video")), () -> pick(new Intent(Intent.ACTION_GET_CONTENT).setType("video/*"), VIDEO));
+        panel.row(tick("My photo", layout.wallpaper.equals("photo")), () -> mine("photo"));
+        panel.row(tick("My video", layout.wallpaper.equals("video")), () -> mine("video"));
         boolean aerial = layout.wallpaper.equals("aerial");
-        if (aerial || layout.wallpaper.equals("kids") || layout.wallpaper.equals("album") || Feed.KINDS.contains(layout.wallpaper))
+        if (aerial || Arrays.asList("kids", "photo", "video").contains(layout.wallpaper) || Feed.KINDS.contains(layout.wallpaper))
             panel.row(aerial ? "Next video" : "Next picture", () -> { closeAll(); nextPicture(); }).row("Change: " + timeName(layout.every), this::timePanel);
         open(panel);
     }
@@ -785,17 +788,21 @@ public final class Home extends Activity implements AppRepo.Listener {
             try { Feed.turn(this, kind, every, turn); }
             catch (IOException e) { Foyer.problem(this, "The next wallpaper could not be put in place."); }
             source = Feed.current(this, kind); // Saved by us at 1920x1080 or less.
-        } else if (kind.equals("photo")) source = ImageFiles.photo(this);
-        else if (kind.equals("aerial")) {
+        } else if (kind.equals("aerial")) {
             try { Aerial.turn(this, every, turn); }
             catch (IOException e) { Foyer.problem(this, "The next video could not be put in place."); }
             source = Aerial.still(this);
-        } else if (kind.equals("video")) source = Video.mineStill(this);
-        else if (kind.equals("album")) {
-            boolean any = false;
+        } else if (kind.equals("video")) {
+            boolean any = true;
+            try { any = Video.turn(this, every, turn); }
+            catch (IOException | RuntimeException e) { Foyer.problem(this, "A video could not be opened, so another one is shown next time."); }
+            if (!any) main.post(() -> say("No videos found in Download, Movies or the camera folder."));
+            source = Video.mineStill(this);
+        } else if (kind.equals("photo")) {
+            boolean any = true;
             try { any = Album.turn(this, every, turn); }
             catch (IOException | RuntimeException e) { Foyer.problem(this, "A photo could not be opened, so another one is shown next time."); }
-            if (!any) main.post(() -> say("No photos found. Send photos to the TV with LocalSend; they arrive in Download."));
+            if (!any) main.post(() -> say("No photos found. Send some to the TV with LocalSend; Download and Pictures are read."));
             source = Album.current(this);
         }
         int scene = kind.equals("kids") ? Kids.scene(this, every, turn) : 0;
@@ -803,7 +810,6 @@ public final class Home extends Activity implements AppRepo.Listener {
         Glass.Backdrop now = Glass.backdrop;
         if (key.equals(shownKey) && now != null && now.sharp != null) return null;
         Bitmap picture = source == null ? null : BitmapFactory.decodeFile(source.getPath());
-        if (picture == null && kind.equals("photo")) Foyer.problem(this, "Your photo is missing, so Aurora is shown.");
         if (picture == null && kind.equals("kids")) picture = Kids.draw(scene);
         Glass.Backdrop made = new Glass.Backdrop(picture != null ? picture : Wallpaper.drawn(kind));
         made.key = key;
@@ -828,7 +834,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     }
 
     private void nextPicture() {
-        if (layout.wallpaper.equals("kids") || layout.wallpaper.equals("album")) { loadWallpaper(true); return; } // Already on the TV.
+        if (Arrays.asList("kids", "photo", "video").contains(layout.wallpaper)) { loadWallpaper(true); return; } // Already on the TV.
         say(layout.wallpaper.equals("aerial") ? "Getting the next video\u2026 This can take a few minutes." : "Getting the next picture\u2026");
         fetchPicture(true);
     }
@@ -871,7 +877,6 @@ public final class Home extends Activity implements AppRepo.Listener {
         Uri uri = data.getData();
         if (!"content".equals(uri.getScheme())) { problem("That file could not be opened safely."); return; }
         Layout snapshot = layout.copy();
-        if (request == VIDEO) say("Copying the video\u2026");
         disk.execute(() -> {
             Runnable done;
             try { done = transfer(request, uri, snapshot); }
@@ -888,14 +893,6 @@ public final class Home extends Activity implements AppRepo.Listener {
             String app = iconApp;
             ImageFiles.importIcon(this, uri, AppRepo.iconFile(this, app));
             return () -> { if (!isDestroyed()) chooseIcon(app, "file"); };
-        }
-        if (request == VIDEO) {
-            Video.importVideo(this, uri);
-            return () -> { if (!isDestroyed()) { clearMessage.run(); wallpaper("video"); } };
-        }
-        if (request == PHOTO) {
-            ImageFiles.importPhoto(this, uri);
-            return () -> { if (!isDestroyed()) wallpaper("photo"); };
         }
         if (request == SAVE) {
             try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {

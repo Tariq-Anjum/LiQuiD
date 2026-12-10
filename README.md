@@ -30,10 +30,10 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | 🏠 **Your Home button** | Home opens LiQuiD instead of Amazon's screen. |
 | ⭐ **Six favourites** | Your best apps in one glass bar. Move, rename or hide any app. |
 | 🌈 **HDR in one press** | Switches between automatic HDR and always HDR. You only press Confirm. |
-| 🖼️ **Changing wallpapers** | Nature, space and cities in 4K quality, two built-in looks, or your own photo. |
-| 📱 **Phone photos** | A slideshow of photos you send to the TV, for example from Google Photos with LocalSend. |
+| 🖼️ **Changing wallpapers** | Nature, space and cities in 4K quality, or two built-in looks. |
+| 📱 **My photo, My video** | A slideshow of the photos on your TV (Download, Pictures, camera), or its videos (Download, Movies, camera). Send them from your phone with LocalSend, for example from Google Photos. |
 | 🧸 **Kids wallpapers** | Bright cartoon scenes drawn by LiQuiD itself, including the planets with their names. Nothing comes from the internet. |
-| 🎬 **Moving wallpapers** | Apple TV's slow aerial videos, or your own video. Silent, and only while the home screen shows. |
+| 🎬 **Moving wallpapers** | Apple TV's slow aerial videos, or your own videos. Silent, and only while the home screen shows. |
 | 🪶 **Tiny** | The whole app is about 0.2 MB. |
 | 💎 **Glass icons** | App icons sit on clear glass. Install a free icon pack (made for Projectivy, Nova and others) and LiQuiD uses its logos; for other apps it cuts a see-through logo from the app's own banner. Hold OK on an app and choose **Change icon** to pick any logo from any installed pack, or your own picture. |
 | ⛅ **Weather** | Today's weather under the clock. You type your city once; no account. |
