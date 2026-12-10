@@ -34,14 +34,21 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | 📱 **My photo, My video** | A slideshow of the photos on your TV (Download, Pictures, camera), or its videos (Download, Movies, camera). Send them from your phone with LocalSend, for example from Google Photos. |
 | 🧸 **Kids wallpapers** | Bright cartoon scenes drawn by LiQuiD itself, including the planets with their names. Nothing comes from the internet. |
 | 🎬 **Moving wallpapers** | Apple TV's slow aerial videos, or your own videos. Silent, and only while the home screen shows. |
-| 🪶 **Tiny** | The whole app is about 0.2 MB. |
 | 💎 **Glass icons** | App icons sit on clear glass. Install a free icon pack (made for Projectivy, Nova and others) and LiQuiD uses its logos; for other apps it cuts a see-through logo from the app's own banner. Hold OK on an app and choose **Change icon** to pick any logo from any installed pack, or your own picture. |
 | 🎨 **Looks** | Frosted, clear, OLED black, or tinted with the wallpaper's own colour. Automatic picks frosted over pictures and clear over video. The thin border around the chosen app can be white, the app's colour or the wallpaper's. |
 | ⛅ **Weather** | Today's weather under the clock. You type your city once; no account. |
-| 🔒 **Private** | No tracking. It uses the internet only for wallpapers and, if you turn it on, the weather. |
+| 🪶 **Tiny and quick** | The whole app is about 0.25 MB, with no libraries. Long menus scroll, and the remote always knows where it is. |
+| 🔒 **Private** | No tracking. It uses the internet only for wallpapers and, if you turn it on, the weather. Your photos and videos never leave the TV. |
 
 <div align="center">
-<img src="docs/images/hdr.jpg" alt="The HDR quick button" width="425"> <img src="docs/images/wallpaper.jpg" alt="The wallpaper menu" width="425">
+<img src="docs/images/apps.jpg" alt="All apps: every app on clear glass with its logo, Netflix chosen" width="860">
+</div>
+
+<div align="center">
+<img src="docs/images/look.jpg" alt="The Look menu: Automatic, Frosted, Clear, Black, Wallpaper colour and the border colours" width="425"> <img src="docs/images/hdr.jpg" alt="The HDR quick button" width="425"> </div>
+
+<div align="center">
+<img src="docs/images/wallpaper.jpg" alt="The wallpaper menu" width="425">
 </div>
 
 <div align="center">
@@ -92,8 +99,31 @@ You can also install [LiQuiD.apk](https://github.com/Tariq-Anjum/LiQuiD/releases
 | --- | --- |
 | **Down** | All your apps |
 | **Up** | Quick buttons: HDR, wallpaper, Wi-Fi, settings, more |
-| **Hold OK** or **Menu** | Move, rename, hide or add an app to favourites |
+| **Hold OK** or **Menu** | Move, rename, hide, change its icon or add an app to favourites |
 | **Back** | Back to your first favourite |
+
+## 🎨 Make it yours
+
+Everything is in the quick buttons at the top (press **Up**):
+
+- **🖼️ Wallpaper:** Nature, Space, Cities, Kids, Aurora, Black, Aerial videos, My photo or My video. **Next picture** skips to the next one now, and **Change** sets how often it changes (every 20 minutes, hour or day, or after a restart).
+- **🎨 More → Look:** the glass of the bars, tiles and menus (Automatic, Frosted, Clear, Black or Wallpaper colour) and the colour of the border around the chosen app (white, the app's colour or the wallpaper's).
+- **💎 More → App icons:** glass icons or the apps' own banners, and which icon pack to use first.
+- **⛅ More → Weather:** type your city once, or turn the weather off.
+- **🙈 More → Hidden apps** and **💾 Backup:** bring back hidden apps; save your layout to a file and restore it.
+
+### 📱 Your photos and videos on the TV
+
+1. Install the free app [LocalSend](https://localsend.org) on your phone and on the TV.
+2. Open LocalSend on the TV and leave it on screen.
+3. On the phone, select photos or videos (for example in Google Photos), tap **Share → LocalSend** and pick the TV. Press **Accept** on the TV if it asks.
+4. Choose **My photo** or **My video** in the wallpaper menu. The first time, LiQuiD asks to see the TV's files: choose **Allow**.
+
+Photos of any shape fit: upright and square photos are shown whole over a soft, blurred copy of themselves, never stretched.
+
+### 💎 Icon packs
+
+Install a free icon pack made for Projectivy, Nova or ADW launchers, for example [Projectivy Icon Pack](https://github.com/SicMundus86/ProjectivyIconPack). LiQuiD finds it by itself. To pick a logo by hand, hold **OK** on an app, choose **Change icon**, then **Find in …** and type part of the name. You can also use a picture of your own, or go back to the app's own icon.
 
 ## 🔄 Update or remove
 
@@ -110,6 +140,7 @@ curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/install.sh 
 - **The HDR button** needs the TV's language set to English.
 - **Without internet,** Home takes about five seconds.
 - **Aerial videos** are about 170 MB each. LiQuiD keeps the one playing and the next one, so about 350 MB of storage. It downloads only while the home screen shows.
+- **My photo and My video** need permission to read the TV's storage. LiQuiD reads only the Download, Pictures, Movies and camera folders, and skips Amazon's hidden advert pictures.
 - **The helper:** LiQuiD uses Android's accessibility service to notice the Home button and to press the HDR menu for you. It reads the screen only in Amazon's Settings, and only after you press one of its buttons.
 - A Fire OS update from Amazon can break any launcher. Amazon's own home screen is never removed, so you can always go back.
 
@@ -130,11 +161,11 @@ The first build makes your own signing key. Android only updates an app signed w
 | `Home`, `Panel`, `Tile` | Screens, menus, one app card |
 | `Guard`, `Switch` | See Amazon's home screen open and switch to ours |
 | `Walk` | Presses the rows in Amazon's Settings for HDR; never Confirm |
-| `Glass`, `Wallpaper`, `Feed` | Frosted glass, background, changing pictures |
-| `Aerial`, `AerialList`, `Video`, `Live` | Moving wallpapers: Apple's aerials, your own video, the player |
+| `Glass`, `Wallpaper`, `Feed` | The glass looks, background, changing pictures |
+| `Aerial`, `AerialList`, `Video`, `Live` | Moving wallpapers: Apple's aerials, My video, the player |
 | `Kids` | The cartoon wallpapers |
 | `IconPack`, `IconMap`, `Logo` | Logos from installed icon packs, or cut from the app's banner |
-| `Album` | The phone photos slideshow |
+| `Album` | My photo: the photo slideshow from the TV's folders |
 | `Weather`, `WeatherText` | The weather line |
 | `Layout`, `LayoutStore` | Favourites, order and names, saved safely |
 | `Health`, `CrashWindow` | Health check and safe mode |
