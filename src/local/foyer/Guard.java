@@ -22,6 +22,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -32,7 +33,8 @@ public final class Guard extends AccessibilityService {
     private final Switch logic = new Switch();
     private final Runnable retry = () -> act(logic.timeout(Home.focused, online(this), now()));
     private final Runnable cap = this::expired;
-    private TextView cover;
+    private FrameLayout cover; // Hides Amazon's screen during a switch: our own picture, then a fade to Home.
+    private TextView coverText;
     private PendingIntent pending;
     private int requestCode;
     private boolean receiverRegistered;
@@ -63,11 +65,13 @@ public final class Guard extends AccessibilityService {
     }
 
     private void makeCover() {
-        cover = new TextView(this);
-        cover.setTextSize(22);
-        cover.setTextColor(Wallpaper.TEXT);
-        cover.setGravity(Gravity.CENTER);
-        cover.setBackgroundColor(Wallpaper.BG);
+        cover = new FrameLayout(this);
+        cover.addView(new Wallpaper(this), new FrameLayout.LayoutParams(-1, -1));
+        coverText = new TextView(this);
+        coverText.setTextSize(22);
+        coverText.setTextColor(Wallpaper.TEXT);
+        coverText.setGravity(Gravity.CENTER);
+        cover.addView(coverText, new FrameLayout.LayoutParams(-1, -1));
         cover.setVisibility(View.GONE);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -135,7 +139,12 @@ public final class Guard extends AccessibilityService {
         seenAt = now();
         resetHome = !Home.leftForApp;
         handler.postDelayed(cap, Switch.CAP_MS);
-        if (cover != null) cover.setVisibility(View.VISIBLE);
+        if (cover != null) {
+            cover.animate().cancel();
+            cover.setAlpha(1);
+            cover.getChildAt(0).invalidate(); // The picture may have changed since the last switch.
+            cover.setVisibility(View.VISIBLE);
+        }
         act(action);
     }
 
@@ -160,7 +169,7 @@ public final class Guard extends AccessibilityService {
         cancelPending();
         boolean connected = online(this);
         // A normal switch is too short to read anything; only a slow one explains itself.
-        if (cover != null) cover.setText(connected && logic.tries() == 1 ? "" : "Opening home…");
+        if (cover != null) coverText.setText(connected && logic.tries() == 1 ? "" : "Opening home…");
         if (connected) {
             pending = PendingIntent.getActivity(this, ++requestCode, homeIntent(), PendingIntent.FLAG_ONE_SHOT,
                     ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle());
@@ -198,7 +207,8 @@ public final class Guard extends AccessibilityService {
         handler.removeCallbacks(retry);
         handler.removeCallbacks(cap);
         cancelPending();
-        if (cover != null) cover.setVisibility(View.GONE);
+        if (cover != null && cover.getVisibility() == View.VISIBLE)
+            cover.animate().alpha(0).setDuration(250).withEndAction(() -> cover.setVisibility(View.GONE));
     }
 
     static boolean online(Context c) {

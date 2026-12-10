@@ -24,7 +24,8 @@ final class Glass extends Drawable {
     /** A wallpaper and what glass needs to know about it. */
     static final class Backdrop {
         private static final int W = 240, H = 135, SPREAD = 5, READABLE = 108, INK = 16;
-        Bitmap sharp; // Dropped while an app is in front; the soft copy stays and is shown until it is back.
+        Bitmap sharp; // Dropped only when memory runs low; the soft copy stays and is shown until it is back.
+        String key = "";
         final Bitmap soft;
         final float tint;
         final float shade;

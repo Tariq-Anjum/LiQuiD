@@ -28,6 +28,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextClock;
 import android.widget.TextView;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -81,6 +82,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     private boolean active;
     private boolean okDown;
     private int photoGeneration;
+    private static volatile String shownKey; // Which picture Glass.backdrop holds, so an unchanged one is not read again.
     private final BroadcastReceiver packageEvents = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { packageEvent(intent); }
     };
@@ -144,9 +146,14 @@ public final class Home extends Activity implements AppRepo.Listener {
     @Override protected void onStop() {
         focused = false; active = false; if (shown == this) shown = null; photoGeneration++; okDown = false;
         main.removeCallbacks(reload); main.removeCallbacks(fetch); repo.cancel();
-        dropMove(); wallpaper.release();
+        dropMove(); // The picture stays, so Home comes back sharp at once; onTrimMemory frees it if memory runs low.
         unregisterReceiver(packageEvents);
         super.onStop();
+    }
+
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level != TRIM_MEMORY_UI_HIDDEN && level >= TRIM_MEMORY_RUNNING_LOW) wallpaper.release();
     }
 
     @Override protected void onDestroy() {
@@ -617,24 +624,28 @@ public final class Home extends Activity implements AppRepo.Listener {
             Glass.Backdrop result = made;
             main.post(() -> {
                 if (!active || generation != photoGeneration) { if (result != null) result.sharp.recycle(); return; }
-                if (result != null) { wallpaper.release(); Glass.backdrop = result; redraw(page); wallpaper.invalidate(); }
+                if (result != null) { wallpaper.release(); Glass.backdrop = result; shownKey = result.key; redraw(page); wallpaper.invalidate(); }
                 main.removeCallbacks(fetch); main.postDelayed(fetch, 2500); // Opening Home comes first.
             });
         });
     }
 
-    /** Runs off the main thread. */
+    /** Runs off the main thread. Null when the picture on screen is already the right one. */
     private Glass.Backdrop backdrop(String kind, int every, boolean turn) {
-        Bitmap picture = null;
+        File source = null;
         if (Feed.KINDS.contains(kind)) {
             try { Feed.turn(this, kind, every, turn); }
             catch (IOException e) { Foyer.problem(this, "The next wallpaper could not be put in place."); }
-            picture = BitmapFactory.decodeFile(Feed.current(this, kind).getPath()); // Saved by us at 1920x1080 or less.
-        } else if (kind.equals("photo")) {
-            picture = BitmapFactory.decodeFile(ImageFiles.photo(this).getPath());
-            if (picture == null) Foyer.problem(this, "Your photo is missing, so Aurora is shown.");
-        }
-        return new Glass.Backdrop(picture != null ? picture : Wallpaper.drawn(kind));
+            source = Feed.current(this, kind); // Saved by us at 1920x1080 or less.
+        } else if (kind.equals("photo")) source = ImageFiles.photo(this);
+        String key = kind + ":" + (source == null ? 0 : source.lastModified());
+        Glass.Backdrop now = Glass.backdrop;
+        if (key.equals(shownKey) && now != null && now.sharp != null) return null;
+        Bitmap picture = source == null ? null : BitmapFactory.decodeFile(source.getPath());
+        if (picture == null && kind.equals("photo")) Foyer.problem(this, "Your photo is missing, so Aurora is shown.");
+        Glass.Backdrop made = new Glass.Backdrop(picture != null ? picture : Wallpaper.drawn(kind));
+        made.key = key;
+        return made;
     }
 
     private static void redraw(View view) {
