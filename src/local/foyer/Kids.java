@@ -122,8 +122,8 @@ final class Kids {
 
     private static void balloons(Canvas c) {
         sky(c, 0xff4fc3f7, 0xffe1f5fe);
-        glow(c, 1060, 190, 230, 0x99fff59d);
-        Paint sun = fill(0xffffd54f); c.drawCircle(1060, 190, 95, sun);
+        glow(c, 1520, 330, 230, 0x99fff59d); // Low enough to stay clear of the shade behind the clock.
+        Paint sun = fill(0xffffd54f); c.drawCircle(1520, 330, 95, sun);
         int[] rainbow = {0xffef5350, 0xffffa726, 0xffffee58, 0xff66bb6a, 0xff42a5f5, 0xff7e57c2};
         Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG); arc.setStyle(Paint.Style.STROKE); arc.setStrokeWidth(34);
         for (int i = 0; i < rainbow.length; i++) {
@@ -131,7 +131,7 @@ final class Kids {
             arc.setColor(rainbow[i] & 0xffffff | 0xd0000000);
             c.drawArc(new RectF(960 - r, 1180 - r, 960 + r, 1180 + r), 180, 180, false, arc);
         }
-        cloud(c, 420, 330, 1.2f); cloud(c, 1500, 420, 1f); cloud(c, 780, 560, .8f);
+        cloud(c, 420, 330, 1.2f); cloud(c, 1100, 300, 1f); cloud(c, 780, 560, .8f);
         balloon(c, 640, 470, 1f, 0xffe53935, 0xffffeb3b);
         balloon(c, 1290, 380, 1.25f, 0xff8e24aa, 0xff4dd0e1);
         balloon(c, 1640, 610, .8f, 0xff43a047, 0xffff9800);
@@ -212,8 +212,10 @@ final class Kids {
         sky(c, 0xff311b92, 0xffad1457);
         stars(c, random, 220);
         for (int i = 0; i < 6; i++) star(c, 300 + random.nextInt(1400), 180 + random.nextInt(450), 14, 0xffffee58);
-        Paint moon = fill(0xfffff9c4); c.drawCircle(1500, 330, 120, moon);
-        c.drawCircle(1555, 290, 120, fill(0xff4a1d8f)); // A crescent: the dark sky covers part of it.
+        Path moon = new Path(), bite = new Path();
+        moon.addCircle(1500, 330, 120, Path.Direction.CW); bite.addCircle(1555, 290, 120, Path.Direction.CW);
+        moon.op(bite, Path.Op.DIFFERENCE); // A crescent with the sky still showing through the bite.
+        c.drawPath(moon, fill(0xfffff9c4));
         ring(c, 520, 560, 70, false); ball(c, 520, 560, 70, 0xff26c6da); ring(c, 520, 560, 70, true);
         c.save(); c.translate(1050, 540); c.rotate(35);
         Paint flame = new Paint(Paint.ANTI_ALIAS_FLAG);
