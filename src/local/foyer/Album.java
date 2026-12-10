@@ -42,7 +42,9 @@ final class Album {
         Arrays.sort(items);
         for (File item : items) {
             if (found.size() >= MOST) return;
-            if (item.isDirectory() && depth > 0 && !item.getName().startsWith(".")) collect(item, depth - 1, found);
+            String lower = item.getName().toLowerCase(Locale.ROOT);
+            boolean skip = lower.startsWith(".") || lower.contains("cache") || lower.contains("thumb"); // Amazon keeps sale pictures in Pictures/SaleImageCache.
+            if (item.isDirectory() && depth > 0 && !skip) collect(item, depth - 1, found);
             else if (item.isFile() && isPhoto(item.getName()) && item.length() < 60_000_000) found.add(item);
         }
     }
