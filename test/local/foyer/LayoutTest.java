@@ -75,6 +75,11 @@ public final class LayoutTest {
         styled.iconChoice.put("com.netflix.ninja", "dev.projectivy.blueprint.app/netflix"); styled.iconChoice.put("org.example.app", "file");
         Checks.that(Layout.parse(styled.properties()).iconChoice.equals(styled.iconChoice), "chosen icons kept");
         Checks.that(back.icons.equals("banners") && back.pack.equals(styled.pack) && back.wallpaper.equals("kids") && back.look.equals("black") && back.ring.equals("logo"), "icon style, pack and kids kept");
+        Layout fresh = new Layout();
+        fresh.discover("com.amazon.ssm", false); fresh.discover("org.videolan.vlc", false);
+        Checks.that(fresh.hidden.contains("com.amazon.ssm") && !fresh.hidden.contains("org.videolan.vlc"), "helpers start hidden, real apps do not");
+        fresh.favourite("com.amazon.ssm", new java.util.HashSet<>(fresh.order)); fresh.discover("com.amazon.ssm", false);
+        Checks.that(!fresh.hidden.contains("com.amazon.ssm"), "an app the user brought back stays visible");
         System.out.println("LayoutTest PASS (" + Checks.count + " checks)");
     }
 

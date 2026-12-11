@@ -16,6 +16,11 @@ final class Layout {
     static final List<String> FIRST = Arrays.asList("com.netflix.ninja", "com.amazon.firebat",
             "org.smarttube.stable", "com.stremio.one", "in.startv.hotstar",
             "com.onemainstream.sonyliv.android");
+    /** Helpers and Amazon extras that start hidden on a new TV, or when installed later. Unhiding one sticks. */
+    static final Set<String> HIDDEN_FIRST = new HashSet<>(Arrays.asList("com.amazon.smarthomemapviewapp",
+            "com.amazon.firetv.youtube", "com.amazon.venezia", "com.android.providers.downloads.ui",
+            "com.android.documentsui", "com.amazon.ftv.profilepicker", "com.amazon.hedwig", "com.amazon.ftv.screensaver",
+            "com.amazon.cloud9", "com.amazon.ssm", "com.amazon.vizzini.ftvcds", "dev.projectivy.blueprint.app"));
     final List<String> order = new ArrayList<>();
     final List<String> favourites = new ArrayList<>();
     final Set<String> hidden = new HashSet<>();
@@ -53,7 +58,7 @@ final class Layout {
     boolean discover(String pkg, boolean startHidden) {
         if (order.contains(pkg) || order.size() >= MAX_PACKAGES) return false;
         order.add(pkg);
-        if (startHidden) hidden.add(pkg);
+        if (startHidden || HIDDEN_FIRST.contains(pkg)) hidden.add(pkg);
         return true;
     }
 

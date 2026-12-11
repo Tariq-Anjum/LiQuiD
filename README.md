@@ -38,6 +38,7 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | 🎨 **Looks** | Frosted, see-through clear glass, OLED black, or tinted with the wallpaper's own colour. Automatic picks frosted over pictures and clear over video. The thin border around the chosen app can be white, the app's colour or the wallpaper's. |
 | ⛅ **Weather** | Today's weather under the clock. You type your city once; no account. |
 | 🧩 **Add-ons** | The install line also brings the free [Projectivy Icon Pack](https://github.com/SicMundus86/ProjectivyIconPack) for matching logos, and offers [LocalSend](https://localsend.org) for sending photos and videos from your phone. Both come straight from their makers' GitHub pages and are checked first. Later: **More → Add-ons**. |
+| 🙈 **Tidy from the start** | On a new TV, Amazon's helper apps (Appstore, Silk, Files, Downloads, screen saver and similar) start hidden. Bring any back with **More → Hidden apps**. |
 | 🔄 **Updates itself** | Each time it starts, LiQuiD looks for a newer version here on GitHub. If there is one, it downloads and checks it, then asks you. Nothing installs unless you choose **Install now**, and the TV asks once more. |
 | 🪶 **Tiny and quick** | The whole app is about 0.25 MB, with no libraries. Long menus scroll, and the remote always knows where it is. |
 | 🔒 **Private** | No tracking. It uses the internet only for wallpapers, the update check and, if you turn it on, the weather. Your photos and videos never leave the TV. |
