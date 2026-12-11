@@ -318,7 +318,7 @@ public final class Home extends Activity implements AppRepo.Listener {
         LinearLayout bar = new LinearLayout(this);
         bar.setPadding(dp(5), dp(5), dp(5), dp(5)); bar.setClipChildren(false); bar.setClipToPadding(false);
         Glass.dress(bar, 26, -.1f);
-        quickButton(bar, R.drawable.ic_hdr, "Picture: " + modeName(mode()), this::switchPicture);
+        if (fireTv()) quickButton(bar, R.drawable.ic_hdr, "Picture: " + modeName(mode()), this::switchPicture); // Walk knows only Amazon's Settings.
         quickButton(bar, R.drawable.ic_picture, "Wallpaper", this::wallpaperPanel);
         quickButton(bar, R.drawable.ic_wifi, "Wi-Fi", () -> open(new Intent(Settings.ACTION_WIFI_SETTINGS)));
         quickButton(bar, R.drawable.ic_settings, "Settings", this::settings);
@@ -565,10 +565,13 @@ public final class Home extends Activity implements AppRepo.Listener {
                 .row("Add-ons", this::addOnsPanel)
                 .row("Health check", this::healthPanel)
                 .row("Updates", () -> checkUpdate(true))
-                .row("Fire TV Home", () -> open(new Panel("Fire TV Home",
-                        "This opens Amazon's own home screen. To come back, open any app there and press Home.")
+                .row(stockName(), () -> open(new Panel(stockName(),
+                        "This opens the TV's own home screen. To come back, open any app there and press Home.")
                         .row("Open it", this::fireHome).row("Cancel", this::close))));
     }
+
+    private boolean fireTv() { return installed(Switch.AMAZON); }
+    private String stockName() { return fireTv() ? "Fire TV Home" : "Android TV Home"; }
 
     /** Amazon's current HDR choice: adaptive, forced or forcedsdr, or empty on a device without it. */
     private static String mode() {
@@ -601,7 +604,8 @@ public final class Home extends Activity implements AppRepo.Listener {
 
     private void fireHome() {
         Guard.pauseForAmazon();
-        if (!open(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(Switch.AMAZON))) Guard.homeFocused();
+        String stock = fireTv() ? Switch.AMAZON : Switch.GOOGLE;
+        if (!open(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(stock))) Guard.homeFocused();
     }
 
     private boolean updating;

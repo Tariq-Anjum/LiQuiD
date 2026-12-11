@@ -19,8 +19,8 @@ final class Health {
     }
 
     private static String helper() {
-        if (!Guard.isRunning()) return "The Home button helper is off, so Home opens Amazon's screen. It has to be switched on again from the computer.";
-        return Guard.isPaused() ? "The Home button helper is paused for Fire TV Home." : "The Home button helper is on.";
+        if (!Guard.isRunning()) return "The Home button helper is off, so Home opens the TV's own home screen. It has to be switched on again from the computer.";
+        return Guard.isPaused() ? "The Home button helper is paused while the TV's own home screen is open." : "The Home button helper is on.";
     }
 
     private static String problems(String saved) {

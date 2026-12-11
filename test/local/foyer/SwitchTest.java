@@ -2,8 +2,11 @@ package local.foyer;
 
 public final class SwitchTest {
     public static void main(String[] args) {
-        Checks.that(Switch.isAmazonHome(Switch.AMAZON, "ui.HomeActivity_vNext"), "Home match");
-        Checks.that(!Switch.isAmazonHome(Switch.AMAZON, "ui.MainSettingsActivity"), "Settings match");
+        Checks.that(Switch.isStockHome(Switch.AMAZON, "ui.HomeActivity_vNext"), "Home match");
+        Checks.that(!Switch.isStockHome(Switch.AMAZON, "ui.MainSettingsActivity"), "Settings match");
+        Checks.that(Switch.isStockHome(Switch.GOOGLE, "com.google.android.tvlauncher.MainActivity"), "Android TV Home match");
+        Checks.that(!Switch.isStockHome(Switch.GOOGLE, "com.google.android.tvlauncher.appsview.AppsViewActivity"), "Android TV apps list is not Home");
+        Checks.that(!Switch.isStockHome("com.spocky.projengmenu", "com.spocky.projengmenu.ui.home.MainActivity"), "other launchers are not Home");
         Checks.that(!Switch.ignoreWindow("com.lonelycatgames.Xplore", ".Browser"), "X-plore is another app");
         for (String pkg : new String[]{"android", "local.foyer", "com.android.systemui",
                 "com.amazon.vizzini", "com.amazon.tv.ime"})

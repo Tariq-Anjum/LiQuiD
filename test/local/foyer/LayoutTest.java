@@ -14,7 +14,10 @@ public final class LayoutTest {
         Layout l = new Layout();
         for (String pkg : Layout.FIRST) l.discover(pkg, false);
         l.firstRun(new HashSet<>(Layout.FIRST));
-        Checks.that(l.favourites.equals(Layout.FIRST), "seed order");
+        Checks.that(l.favourites.equals(Layout.FIRST.subList(0, 6)), "seed order, at most six");
+        Layout atv = new Layout();
+        atv.firstRun(new HashSet<>(java.util.Arrays.asList("com.netflix.ninja", "com.amazon.amazonvideo.livingroom", "com.sonyliv")));
+        Checks.that(atv.favourites.equals(java.util.Arrays.asList("com.netflix.ninja", "com.amazon.amazonvideo.livingroom", "com.sonyliv")), "Android TV names seed too");
         l.discover("org.example.app", true);
         Checks.that(!l.favourite("org.example.app", new HashSet<>(Layout.FIRST)), "six is the limit");
         Layout gone = l.copy();

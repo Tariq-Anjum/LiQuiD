@@ -88,7 +88,7 @@ public final class Guard extends AccessibilityService {
         String cls = event.getClassName() == null ? null : event.getClassName().toString();
         if (walk != null && pkg != null && !Walk.isSettings(pkg) && !getPackageName().equals(pkg)
                 && !"android.widget.Toast$TN".equals(cls)) stopWalk(); // Alexa, a pop-up or another app came in front.
-        if (Switch.isAmazonHome(pkg, cls)) {
+        if (Switch.isStockHome(pkg, cls)) {
             stopWalk();
             begin(logic.amazonHome(Home.focused, online(this), now()));
         } else if (!Switch.ignoreWindow(pkg, cls)) {

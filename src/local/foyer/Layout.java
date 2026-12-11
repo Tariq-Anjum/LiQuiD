@@ -14,13 +14,14 @@ import java.util.Set;
 final class Layout {
     static final int MAX_PACKAGES = 512;
     static final List<String> FIRST = Arrays.asList("com.netflix.ninja", "com.amazon.firebat",
-            "org.smarttube.stable", "com.stremio.one", "in.startv.hotstar",
-            "com.onemainstream.sonyliv.android");
+            "com.amazon.amazonvideo.livingroom", "org.smarttube.stable", "com.stremio.one", "in.startv.hotstar",
+            "com.onemainstream.sonyliv.android", "com.sonyliv"); // Fire TV and Android TV names of the same apps.
     /** Helpers and Amazon extras that start hidden on a new TV, or when installed later. Unhiding one sticks. */
     static final Set<String> HIDDEN_FIRST = new HashSet<>(Arrays.asList("com.amazon.smarthomemapviewapp",
             "com.amazon.firetv.youtube", "com.amazon.venezia", "com.android.providers.downloads.ui",
             "com.android.documentsui", "com.amazon.ftv.profilepicker", "com.amazon.hedwig", "com.amazon.ftv.screensaver",
-            "com.amazon.cloud9", "com.amazon.ssm", "com.amazon.vizzini.ftvcds", "dev.projectivy.blueprint.app"));
+            "com.amazon.cloud9", "com.amazon.ssm", "com.amazon.vizzini.ftvcds", "dev.projectivy.blueprint.app",
+            "com.android.vending", "com.mitv.tvhome.atv")); // Android TV: Play Store, Xiaomi's PatchWall entry.
     final List<String> order = new ArrayList<>();
     final List<String> favourites = new ArrayList<>();
     final Set<String> hidden = new HashSet<>();
@@ -64,7 +65,7 @@ final class Layout {
 
     void firstRun(Set<String> installed) {
         if (initialized) return;
-        for (String pkg : FIRST) if (installed.contains(pkg)) favourites.add(pkg);
+        for (String pkg : FIRST) if (installed.contains(pkg) && favourites.size() < 6) favourites.add(pkg);
         initialized = true;
     }
 

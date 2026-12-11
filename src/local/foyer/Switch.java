@@ -4,6 +4,7 @@ package local.foyer;
 final class Switch {
     enum Do { NOTHING, LAUNCH, GIVE_UP }
     static final String AMAZON = "com.amazon.tv.launcher";
+    static final String GOOGLE = "com.google.android.tvlauncher"; // Android TV's own home screen, such as on a Mi Box.
     static final long CAP_MS = 8000;
     static final long OFFLINE_WAIT_MS = 6500;
     static final long RETRY_MS = 1500;
@@ -17,14 +18,17 @@ final class Switch {
     private int ticket;
     private boolean ticketValid;
 
-    static boolean isAmazonHome(String pkg, String cls) {
-        return AMAZON.equals(pkg) && cls != null && cls.contains("HomeActivity");
+    /** The TV's own home screen: Amazon's on a Fire TV, Google's on an Android TV. */
+    static boolean isStockHome(String pkg, String cls) {
+        if (cls == null) return false;
+        return AMAZON.equals(pkg) && cls.contains("HomeActivity") || GOOGLE.equals(pkg) && cls.endsWith(".MainActivity");
     }
 
     static boolean ignoreWindow(String pkg, String cls) {
         return pkg == null || cls == null || pkg.equals("local.foyer") || pkg.equals("android")
                 || pkg.equals("com.android.systemui") || pkg.equals("com.amazon.vizzini")
-                || pkg.equals("com.amazon.tv.ime") || cls.startsWith("android.");
+                || pkg.equals("com.amazon.tv.ime") || pkg.equals("com.google.android.katniss") // Alexa and Google voice.
+                || pkg.equals("com.google.android.inputmethod.latin") || cls.startsWith("android.");
     }
 
     Do amazonHome(boolean oursFocused, boolean online, long now) {

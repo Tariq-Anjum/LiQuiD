@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# LiQuiD installer for Fire TV. Works from Linux and macOS, or WSL on Windows.
+# LiQuiD installer for Fire TV and Android TV. Works from Linux and macOS, or WSL on Windows.
 #
 #   Install or update:  bash install.sh 192.168.1.50
 #   Without icon pack:  bash install.sh --no-icons 192.168.1.50
 #   With LocalSend:     bash install.sh --localsend 192.168.1.50   (without the option, it asks)
 #   Remove:             bash install.sh --uninstall 192.168.1.50
 #
-# The address is on the TV: Settings > My Fire TV > About > Network.
+# The address is on the TV. Fire TV: Settings > My Fire TV > About > Network. Android TV: Settings > Network & Internet.
 # Env: LIQUID_ASSET_DIR=/path uses LiQuiD.apk and SHA256SUMS from a folder instead of downloading them.
 set -euo pipefail
 
@@ -129,7 +129,7 @@ main() {
   done
   ip="${1:-}"
   if [ -z "$ip" ]; then
-    { printf "Your Fire TV's address (Settings > My Fire TV > About > Network): " > /dev/tty && read -r ip < /dev/tty; } 2>/dev/null \
+    { printf "Your TV's address (Fire TV: Settings > My Fire TV > About > Network): " > /dev/tty && read -r ip < /dev/tty; } 2>/dev/null \
       || die "please add the TV's address, for example: install.sh 192.168.1.50"
   fi
   printf '%s' "$ip" | grep -E '^[0-9]{1,3}(\.[0-9]{1,3}){3}(:[0-9]+)?$' >/dev/null || die "'$ip' is not an address like 192.168.1.50"
@@ -138,8 +138,9 @@ main() {
   mkdir -p "$STATE"
   find_adb
   connect
-  [ "$(tv getprop ro.product.manufacturer)" = Amazon ] || die "that device is not a Fire TV"
-  [ "$(tv getprop ro.build.version.sdk)" -ge 28 ] || die "LiQuiD needs Fire OS 7 or newer"
+  [ "$(tv getprop ro.product.manufacturer)" = Amazon ] || tv pm list features | grep -qx 'feature:android.software.leanback' \
+    || die "that device is not a Fire TV or an Android TV"
+  [ "$(tv getprop ro.build.version.sdk)" -ge 28 ] || die "LiQuiD needs Fire OS 7, or Android TV 9, or newer"
   serial="$(tv getprop ro.serialno)"
   BEFORE="$STATE/$(printf '%s' "$serial" | tr -cd 'A-Za-z0-9').helpers"
   $action

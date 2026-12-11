@@ -2,7 +2,7 @@
 
 <img src="docs/images/logo.svg" alt="LiQuiD" width="560">
 
-### A calm, beautiful home screen for Fire TV. Because it flows.
+### A calm, beautiful home screen for Fire TV and Android TV. Because it flows.
 
 ![Free](https://img.shields.io/badge/price-free-06B6D4?style=for-the-badge)
 ![No ads](https://img.shields.io/badge/ads-none-6366F1?style=for-the-badge)
@@ -17,7 +17,7 @@
 
 ## 💧 What is this?
 
-LiQuiD is a home screen (a "launcher") for Amazon Fire TV. Press **Home** and you see the time, a nice picture and **your** apps. No ads, no rows of things to buy, no account.
+LiQuiD is a home screen (a "launcher") for Amazon Fire TV and Android TV boxes. Press **Home** and you see the time, a nice picture and **your** apps. No ads, no rows of things to buy, no account.
 
 ## 👋 Who is it for?
 
@@ -27,7 +27,7 @@ For anyone who wants their TV to open their apps and stay out of the way.
 
 | | |
 | --- | --- |
-| 🏠 **Your Home button** | Home opens LiQuiD instead of Amazon's screen. |
+| 🏠 **Your Home button** | Home opens LiQuiD instead of Amazon's or Google's screen. |
 | ⭐ **Six favourites** | Your best apps in one glass bar. Move, rename or hide any app. |
 | 🌈 **HDR in one press** | Switches between automatic HDR and always HDR. You only press Confirm. |
 | 🖼️ **Changing wallpapers** | Nature, space and cities in 4K quality, or two built-in looks. |
@@ -38,7 +38,7 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | 🎨 **Looks** | Frosted, see-through clear glass, OLED black, or tinted with the wallpaper's own colour. Automatic picks frosted over pictures and clear over video. The thin border around the chosen app can be white, the app's colour or the wallpaper's. |
 | ⛅ **Weather** | Today's weather under the clock. You type your city once; no account. |
 | 🧩 **Add-ons** | The install line also brings the free [Projectivy Icon Pack](https://github.com/SicMundus86/ProjectivyIconPack) for matching logos, and offers [LocalSend](https://localsend.org) for sending photos and videos from your phone. Both come straight from their makers' GitHub pages and are checked first. Later: **More → Add-ons**. |
-| 🙈 **Tidy from the start** | On a new TV, Amazon's helper apps (Appstore, Silk, Files, Downloads, screen saver and similar) start hidden. Bring any back with **More → Hidden apps**. |
+| 🙈 **Tidy from the start** | On a new TV, helper apps (Amazon's Appstore, Silk, Files, Downloads, screen saver, Google's Play Store and similar) start hidden. Bring any back with **More → Hidden apps**. |
 | 🔄 **Updates itself** | Each time it starts, LiQuiD looks for a newer version here on GitHub. If there is one, it downloads and checks it, then asks you. Nothing installs unless you choose **Install now**, and the TV asks once more. |
 | 🪶 **Tiny and quick** | The whole app is about 0.25 MB, with no libraries. Long menus scroll, and the remote always knows where it is. |
 | 🔒 **Private** | No tracking. It uses the internet only for wallpapers, the update check and, if you turn it on, the weather. Your photos and videos never leave the TV. |
@@ -69,6 +69,8 @@ You need a computer on the same Wi-Fi as your TV. It takes about five minutes.
 2. Press OK on your TV's name **seven times**. This unlocks **Developer options**.
 3. Go back one page, open **Developer options** and turn on **ADB debugging**. This lets your computer install the app.
 4. Open **About → Network** and write down the **IP address**, for example `192.168.1.50`.
+
+On an **Android TV** box: **Settings → Device Preferences → About**, press OK on **Build** seven times, then turn on **USB debugging** (and **Network debugging** if the box has it) in **Developer options**. The address is in **Settings → Network & Internet**.
 
 ### 2. Run one line
 
@@ -140,9 +142,9 @@ curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/install.sh 
 
 ## 🧭 Good to know
 
-- **Tested on:** Fire TV Cube (2nd generation, 2019) and Fire TV Stick 4K Max (1st generation, 2021), both with Fire OS 7. Other Fire TVs with Fire OS 7 or 8 may work but are not tested yet. Please [tell us](https://github.com/Tariq-Anjum/LiQuiD/issues) how it goes.
+- **Tested on:** Fire TV Cube (2nd generation, 2019) and Fire TV Stick 4K Max (1st generation, 2021), both with Fire OS 7, and Xiaomi Mi Box S with Android TV 9. Other Fire TVs with Fire OS 7 or 8, and other Android TV boxes with Android 9 or newer, may work but are not tested yet. Boxes with the newer Google TV home screen are not tested. Please [tell us](https://github.com/Tariq-Anjum/LiQuiD/issues) how it goes.
 - **Will not work on:** Fire TVs with Vega OS, which cannot run Android apps, and Fire OS 6 or older.
-- **The HDR button** needs the TV's language set to English. On the Fire TV Stick 4K Max, Amazon keeps *Always HDR* even when you don't press Confirm, so press the button again if you want automatic HDR back.
+- **The HDR button** is on Fire TVs only, and needs the TV's language set to English. On the Fire TV Stick 4K Max, Amazon keeps *Always HDR* even when you don't press Confirm, so press the button again if you want automatic HDR back.
 - **Without internet,** Home takes about five seconds.
 - **Aerial videos** are about 170 MB each. LiQuiD keeps the one playing and the next one, so about 350 MB of storage. It downloads only while the home screen shows.
 - **My photo and My video** need permission to read the TV's storage. LiQuiD reads only the Download, Pictures, Movies and camera folders, and skips Amazon's hidden advert pictures.
