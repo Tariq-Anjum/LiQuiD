@@ -1,8 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.foyer" android:versionCode="9" android:versionName="1.3.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.foyer" android:versionCode="10" android:versionName="1.4">
   <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <uses-feature android:name="android.software.leanback" android:required="false"/>
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
   <application android:name=".Foyer" android:label="LiQuiD" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/Foyer" android:icon="@drawable/icon" android:banner="@drawable/banner" android:supportsRtl="true">
@@ -14,5 +15,6 @@
       <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
       <meta-data android:name="android.accessibilityservice" android:resource="@xml/guard"/>
     </service>
+    <receiver android:name=".UpdateDone" android:exported="false"/>
   </application>
 </manifest>

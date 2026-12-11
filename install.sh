@@ -68,6 +68,7 @@ install_app() {
   others="$(without "$(without "$now" "^$PKG/")" "$OTHER_HOME")"
   set_helpers "${others:+$others:}$HELPER"
   tv settings put secure accessibility_enabled 1
+  tv appops set $PKG REQUEST_INSTALL_PACKAGES allow # So LiQuiD can offer its own updates; the TV still asks before each one.
   if ! helper_ready; then
     # After an update Android can keep the helper's old details. Seen on Fire OS 7: a second install refreshes them.
     "$ADB" -s "$DEV" install -r "$TMP/LiQuiD.apk" </dev/null >/dev/null

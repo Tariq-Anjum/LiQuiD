@@ -37,8 +37,9 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | 💎 **Glass icons** | App icons sit on clear glass. Install a free icon pack (made for Projectivy, Nova and others) and LiQuiD uses its logos; for other apps it cuts a see-through logo from the app's own banner. Hold OK on an app and choose **Change icon** to pick any logo from any installed pack, or your own picture. |
 | 🎨 **Looks** | Frosted, see-through clear glass, OLED black, or tinted with the wallpaper's own colour. Automatic picks frosted over pictures and clear over video. The thin border around the chosen app can be white, the app's colour or the wallpaper's. |
 | ⛅ **Weather** | Today's weather under the clock. You type your city once; no account. |
+| 🔄 **Updates itself** | Each time it starts, LiQuiD looks for a newer version here on GitHub. If there is one, it downloads and checks it, then asks you. Nothing installs unless you choose **Install now**, and the TV asks once more. |
 | 🪶 **Tiny and quick** | The whole app is about 0.25 MB, with no libraries. Long menus scroll, and the remote always knows where it is. |
-| 🔒 **Private** | No tracking. It uses the internet only for wallpapers and, if you turn it on, the weather. Your photos and videos never leave the TV. |
+| 🔒 **Private** | No tracking. It uses the internet only for wallpapers, the update check and, if you turn it on, the weather. Your photos and videos never leave the TV. |
 
 <div align="center">
 <img src="docs/images/apps.jpg" alt="All apps: every app on clear glass with its logo, Netflix chosen" width="860">
@@ -127,7 +128,7 @@ Install a free icon pack made for Projectivy, Nova or ADW launchers, for example
 
 ## 🔄 Update or remove
 
-To update, run the install line again. Your layout stays. To remove LiQuiD and get your old home screen back:
+LiQuiD looks for updates by itself after every restart. To look now, press **Up**, then **More → Updates**. Your layout stays. Running the install line again also updates it. To remove LiQuiD and get your old home screen back:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/install.sh | bash -s -- --uninstall 192.168.1.50
@@ -135,9 +136,9 @@ curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/install.sh 
 
 ## 🧭 Good to know
 
-- **Tested on:** Fire TV Cube (2nd generation, 2019) with Fire OS 7. Other Fire TVs with Fire OS 7 or 8 may work but are not tested yet. Please [tell us](https://github.com/Tariq-Anjum/LiQuiD/issues) how it goes.
+- **Tested on:** Fire TV Cube (2nd generation, 2019) and Fire TV Stick 4K Max (1st generation, 2021), both with Fire OS 7. Other Fire TVs with Fire OS 7 or 8 may work but are not tested yet. Please [tell us](https://github.com/Tariq-Anjum/LiQuiD/issues) how it goes.
 - **Will not work on:** Fire TVs with Vega OS, which cannot run Android apps, and Fire OS 6 or older.
-- **The HDR button** needs the TV's language set to English.
+- **The HDR button** needs the TV's language set to English. On the Fire TV Stick 4K Max, Amazon keeps *Always HDR* even when you don't press Confirm, so press the button again if you want automatic HDR back.
 - **Without internet,** Home takes about five seconds.
 - **Aerial videos** are about 170 MB each. LiQuiD keeps the one playing and the next one, so about 350 MB of storage. It downloads only while the home screen shows.
 - **My photo and My video** need permission to read the TV's storage. LiQuiD reads only the Download, Pictures, Movies and camera folders, and skips Amazon's hidden advert pictures.
@@ -169,6 +170,7 @@ The first build makes your own signing key. Android only updates an app signed w
 | `Weather`, `WeatherText` | The weather line |
 | `Layout`, `LayoutStore` | Favourites, order and names, saved safely |
 | `Health`, `CrashWindow` | Health check and safe mode |
+| `Update`, `UpdateDone` | Checks GitHub for a newer release, verifies it, asks Android to install it |
 
 The app id is `local.foyer`, from the project's first name. It stays, so that updates keep everyone's layout.
 

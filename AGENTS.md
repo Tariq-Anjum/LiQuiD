@@ -18,8 +18,8 @@ LiQuiD is an ad-free home screen for Amazon Fire TV (Fire OS 7 or newer, Android
 
 Remove: `bash install.sh --uninstall <TV-IP>`. It puts the earlier accessibility helpers back.
 
-What the script changes on the TV: it installs the app `local.foyer` and sets `enabled_accessibility_services` and
-`accessibility_enabled`. Other helpers stay on, except Projectivy's, which would fight for the Home button.
+What the script changes on the TV: it installs the app `local.foyer`, sets `enabled_accessibility_services` and
+`accessibility_enabled`, and allows LiQuiD to install its own updates (app-op `REQUEST_INSTALL_PACKAGES`; the TV still asks each time). Other helpers stay on, except Projectivy's, which would fight for the Home button.
 
 Do not change anything else on the TV, do not disable Amazon's launcher, and do not scan the network for the TV.
 If the script stops, show the user its message. "did not start its Home button helper" means the app works but
@@ -31,3 +31,6 @@ this Fire TV blocked the Home button part.
 - No libraries, no background work, no new permissions without a clear reason. Minimum is Android 9 (API 28).
 - Keep the app id `local.foyer`. Never commit a keystore.
 - `Walk` must never press Amazon's Confirm: the user decides if the new picture is good.
+- Self-update: the app checks `releases/latest` once per start, and offers only a release whose `LiQuiD.apk` matches
+  `SHA256SUMS` and has a higher versionCode. Each release needs both files and a `vX.Y` tag. If `res/xml/guard.xml`
+  changes, Fire OS keeps the helper's old abilities after an update: say in the release notes to update from the computer.

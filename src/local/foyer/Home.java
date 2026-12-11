@@ -122,7 +122,7 @@ public final class Home extends Activity implements AppRepo.Listener {
         IntentFilter filter = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
         filter.addAction(Intent.ACTION_PACKAGE_REMOVED); filter.addAction(Intent.ACTION_PACKAGE_REPLACED);
         filter.addDataScheme("package"); registerReceiver(packageEvents, filter);
-        reload(); loadWallpaper();
+        reload(); loadWallpaper(); checkUpdate(false);
     }
 
     @Override protected void onResume() { super.onResume(); render(); }
@@ -563,6 +563,7 @@ public final class Home extends Activity implements AppRepo.Listener {
                 .row("Hidden apps", () -> { panels.clear(); show(Screen.HIDDEN); })
                 .row("Backup", this::backupPanel)
                 .row("Health check", this::healthPanel)
+                .row("Updates", () -> checkUpdate(true))
                 .row("Fire TV Home", () -> open(new Panel("Fire TV Home",
                         "This opens Amazon's own home screen. To come back, open any app there and press Home.")
                         .row("Open it", this::fireHome).row("Cancel", this::close))));
@@ -600,6 +601,42 @@ public final class Home extends Activity implements AppRepo.Listener {
     private void fireHome() {
         Guard.pauseForAmazon();
         if (!open(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(Switch.AMAZON))) Guard.homeFocused();
+    }
+
+    private boolean updating;
+
+    /** After each start, and when asked in More: a newer LiQuiD from GitHub is fetched and checked, then offered. */
+    private void checkUpdate(boolean asked) {
+        if (updating || !(asked || Update.due(System.currentTimeMillis()))) return;
+        updating = true;
+        if (asked) say("Looking for a newer LiQuiD\u2026");
+        web.execute(() -> {
+            Update.Found found = null;
+            boolean failed = false;
+            try { found = Update.check(this); }
+            catch (IOException | RuntimeException e) { failed = true; }
+            Update.Found result = found;
+            boolean bad = failed;
+            main.post(() -> {
+                updating = false;
+                if (result != null && active) offer(result);
+                else if (asked && active) say(bad ? "GitHub could not be reached. Check the internet connection."
+                        : "LiQuiD " + Update.version(this) + " is the newest version.");
+            });
+        });
+    }
+
+    private void offer(Update.Found found) {
+        String note = (found.notes.isEmpty() ? "" : found.notes + "\n\n") + "Your layout stays. The TV asks once more before it installs.";
+        open(new Panel("LiQuiD " + found.version + " is ready", note)
+                .row("Install now", () -> {
+                    closeAll(); say("Installing\u2026");
+                    disk.execute(() -> {
+                        try { Update.install(this, found.apk); }
+                        catch (IOException | RuntimeException e) { main.post(() -> problem("The update could not start. Try again from More \u2192 Updates.")); }
+                    });
+                })
+                .row("Later", this::close));
     }
 
     private void checkWeather() {
