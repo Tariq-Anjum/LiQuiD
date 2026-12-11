@@ -125,7 +125,10 @@ public final class Home extends Activity implements AppRepo.Listener {
         reload(); loadWallpaper(); checkUpdate(false);
     }
 
-    @Override protected void onResume() { super.onResume(); render(); }
+    @Override protected void onResume() {
+        super.onResume(); render();
+        if (waiting != null && !updating) { Update.Found found = waiting; waiting = null; if (found.apk.exists()) offer(found); }
+    }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -555,7 +558,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     }
 
     private void morePanel() {
-        open(new Panel("More", null)
+        Panel more = new Panel("More", null)
                 .row("Display and sound", () -> walk(Walk.displayAndSound()))
                 .row("Look", this::lookPanel)
                 .row("App icons", this::iconPanel)
@@ -564,10 +567,12 @@ public final class Home extends Activity implements AppRepo.Listener {
                 .row("Backup", this::backupPanel)
                 .row("Add-ons", this::addOnsPanel)
                 .row("Health check", this::healthPanel)
-                .row("Updates", () -> checkUpdate(true))
-                .row(stockName(), () -> open(new Panel(stockName(),
-                        "This opens the TV's own home screen. To come back, open any app there and press Home.")
-                        .row("Open it", this::fireHome).row("Cancel", this::close))));
+                .row("Updates", () -> checkUpdate(true));
+        // The installer switches Android TV's home screen off; then there is nothing to open.
+        if (fireTv() || enabled(Switch.GOOGLE)) more.row(stockName(), () -> open(new Panel(stockName(),
+                "This opens the TV's own home screen. To come back, open any app there and press Home.")
+                .row("Open it", this::fireHome).row("Cancel", this::close)));
+        open(more);
     }
 
     private boolean fireTv() { return installed(Switch.AMAZON); }
@@ -609,6 +614,7 @@ public final class Home extends Activity implements AppRepo.Listener {
     }
 
     private boolean updating;
+    private static Update.Found waiting; // Found while Home was away; offered when Home is back.
 
     /** After each start, and when asked in More: a newer LiQuiD from GitHub is fetched and checked, then offered. */
     private void checkUpdate(boolean asked) {
@@ -625,6 +631,7 @@ public final class Home extends Activity implements AppRepo.Listener {
             main.post(() -> {
                 updating = false;
                 if (result != null && active) offer(result);
+                else if (result != null) waiting = result;
                 else if (asked && active) say(bad ? "GitHub could not be reached. Check the internet connection."
                         : "LiQuiD " + Update.version(this) + " is the newest version.");
             });
@@ -777,6 +784,11 @@ public final class Home extends Activity implements AppRepo.Listener {
             panel.row(there ? addOn.label + "  \u2713" : "Get " + addOn.label, there ? this::close : () -> getAddOn(addOn));
         }
         open(panel.row("Back", this::close));
+    }
+
+    private boolean enabled(String pkg) {
+        try { return getPackageManager().getApplicationInfo(pkg, 0).enabled; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; }
     }
 
     private boolean installed(String pkg) {
@@ -991,7 +1003,7 @@ public final class Home extends Activity implements AppRepo.Listener {
 
     private void restore(Layout candidate) {
         layout = candidate; selected.clear(); screen = Screen.HOME;
-        mergeApps(); loadWallpaper(); changed(); say("Backup restored.");
+        mergeApps(); reloadPictures(); loadWallpaper(); changed(); say("Backup restored.");
     }
 
     private void saveLayout() {

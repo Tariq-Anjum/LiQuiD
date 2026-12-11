@@ -140,6 +140,9 @@ final class Glass extends Drawable {
         view.setElevation(Panel.dp(view.getContext(), 10));
     }
 
+    /** Least ink under text when nothing is known about what lies behind: 58% gives white text 4.5:1 over white. */
+    static final float TEXT_INK = .60f;
+
     static int ink(float alpha) { return Math.round(Math.min(1, alpha) * 255) << 24 | 0x0b1020; }
 
     @Override public void draw(Canvas canvas) {
@@ -165,7 +168,7 @@ final class Glass extends Drawable {
         }
         boolean clear = clear();
         if (clear) { // See-through glass: no tint and no shadow, only a gloss and a bright edge. Menus keep a little shade for their text.
-            if (extra > 0) fill(canvas, null, ink(extra), 0);
+            if (extra > 0) fill(canvas, null, ink(Math.max(TEXT_INK, extra)), 0); // White text keeps 4.5:1 even over a white frame.
             fill(canvas, new LinearGradient(0, 0, 0, h, new int[]{0x26ffffff, 0x00ffffff, 0x0affffff}, new float[]{0, .5f, 1}, Shader.TileMode.CLAMP), 0xff000000, 0);
             rim(canvas, new LinearGradient(0, 0, w, h, new int[]{0xd9ffffff, 0x40ffffff, 0x30ffffff, 0xa6ffffff},
                     new float[]{0, .35f, .65f, 1}, Shader.TileMode.CLAMP), 0xff000000, 1);

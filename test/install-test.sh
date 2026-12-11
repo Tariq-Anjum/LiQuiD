@@ -34,6 +34,7 @@ cat > "$T/bin/curl" <<'FAKE'
 out=; for a; do [ "$prev" = -o ] && out=$a; prev=$a; done
 h() { if [ -f "$FAKE/badsum" ]; then printf '0%.0s' $(seq 64); else sha256sum "$FAKE/assets/$1" | cut -d' ' -f1; fi; }
 case "${*: -1}" in
+  https://api.github.com/*) [ -f "$FAKE/offline" ] && exit 22 ;;&
   https://api.github.com/repos/SicMundus86/*)
     printf '{"assets":[{"name":"P.apk","digest":"sha256:%s","browser_download_url":"https://github.com/SicMundus86/ProjectivyIconPack/releases/download/1/P.apk"}]}' "$(h icons.apk)" ;;
   https://api.github.com/repos/localsend/*)
@@ -64,6 +65,12 @@ grep -q ' send32$' "$T/log" && ! grep -q send64 "$T/log" || { echo "FAIL wrong o
 : > "$T/log"; touch "$T/badsum"; run --localsend 10.0.0.2; ! grep -qE ' (pack|send32|send64)$' "$T/log" || { echo "FAIL damaged add-on installed"; exit 1; }
 grep -q LiQuiD.apk "$T/log" || { echo "FAIL LiQuiD not installed when the add-ons failed"; exit 1; }
 rm "$T/badsum"; run --uninstall 10.0.0.2
+# GitHub unreachable for add-ons: LiQuiD is still installed and the script finishes.
+: > "$T/log"; touch "$T/offline"; bash install.sh --localsend 10.0.0.2 | grep -q '^Done\.' || { echo "FAIL stopped when add-ons were unreachable"; exit 1; }
+rm "$T/offline"; run --uninstall 10.0.0.2
+# A helper turned on after installing survives uninstall; the other launcher's helper comes back.
+echo "$P" > "$T/helpers"; run 10.0.0.2; echo "$G:$O" > "$T/helpers"; run --uninstall 10.0.0.2; is "$O:$P" "uninstall keeps a later helper"
+echo null > "$T/helpers"
 refuses() { if "$@" >/dev/null 2>&1; then echo "FAIL accepted: $*"; exit 1; fi; }
 : > "$T/log"
 refuses bash install.sh 'x; reboot'

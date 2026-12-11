@@ -102,8 +102,8 @@ add_on() {
   json="$(curl -fsSL --proto '=https' --retry 3 "https://api.github.com/repos/$repo/releases/latest" | tr -d '\n' | sed 's/} *, *{/}\n{/g' || true)"
   # Exactly one fitting app in the release, and the SHA-256 that GitHub lists for that same app.
   json="$(printf '%s\n' "$json" | grep "\"browser_download_url\": *\"https://github.com/$repo/releases/download/$asset\"" || true)"
-  url="$(printf '%s\n' "$json" | grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"\(https[^"]*\)"$/\1/')"
-  sum="$(printf '%s\n' "$json" | grep -o '"digest": *"sha256:[0-9a-f]\{64\}"' | sed 's/.*sha256:\([0-9a-f]*\)"$/\1/')"
+  url="$(printf '%s\n' "$json" | grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"\(https[^"]*\)"$/\1/' || true)"
+  sum="$(printf '%s\n' "$json" | grep -o '"digest": *"sha256:[0-9a-f]\{64\}"' | sed 's/.*sha256:\([0-9a-f]*\)"$/\1/' || true)"
   if [ "$(printf '%s\n' "$url" | grep -c .)" != 1 ] || [ "$(printf '%s\n' "$sum" | grep -c .)" != 1 ]; then
     echo "Skipped $label: its download page looks different. You can get it later in LiQuiD: More > Add-ons."; return
   fi
@@ -114,7 +114,15 @@ add_on() {
 }
 
 remove_app() {
-  if [ -f "$BEFORE" ]; then set_helpers "$(cat "$BEFORE")"; else set_helpers "$(without "$(get_helpers)" "^$PKG/")"; fi
+  now="$(without "$(get_helpers)" "^$PKG/")"
+  if [ -f "$BEFORE" ]; then
+    before="$(cat "$BEFORE")"
+    # Nothing changed since installing: put the old list back as it was. Otherwise keep the user's changes
+    # and add back only the other launcher's helper that installing took out.
+    if [ "$now" = "$(without "$before" "$OTHER_HOME")" ]; then now="$before"
+    else now="$(printf '%s:%s' "$now" "$(printf '%s' "$before" | tr ':' '\n' | grep -E "$OTHER_HOME" | paste -sd: - || true)" | tr ':' '\n' | grep . | paste -sd: - || true)"; fi
+  fi
+  set_helpers "$now"
   # A clean-up may have switched off Android TV's own home screen; without LiQuiD the TV needs it back.
   tv pm enable com.google.android.tvlauncher >/dev/null 2>&1 || true
   "$ADB" -s "$DEV" uninstall $PKG </dev/null
