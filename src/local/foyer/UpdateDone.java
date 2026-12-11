@@ -19,8 +19,8 @@ public final class UpdateDone extends BroadcastReceiver {
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } else if (status != PackageInstaller.STATUS_SUCCESS) {
-            Foyer.problem(c, "The update was not installed (" + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) + ").");
+        } else if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) { // Aborted: the user chose Cancel.
+            Foyer.problem(c, "The app was not installed (" + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) + ").");
         }
     }
 }

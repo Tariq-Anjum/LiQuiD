@@ -37,6 +37,7 @@ For anyone who wants their TV to open their apps and stay out of the way.
 | 💎 **Glass icons** | App icons sit on clear glass. Install a free icon pack (made for Projectivy, Nova and others) and LiQuiD uses its logos; for other apps it cuts a see-through logo from the app's own banner. Hold OK on an app and choose **Change icon** to pick any logo from any installed pack, or your own picture. |
 | 🎨 **Looks** | Frosted, see-through clear glass, OLED black, or tinted with the wallpaper's own colour. Automatic picks frosted over pictures and clear over video. The thin border around the chosen app can be white, the app's colour or the wallpaper's. |
 | ⛅ **Weather** | Today's weather under the clock. You type your city once; no account. |
+| 🧩 **Add-ons** | The install line also brings the free [Projectivy Icon Pack](https://github.com/SicMundus86/ProjectivyIconPack) for matching logos, and offers [LocalSend](https://localsend.org) for sending photos and videos from your phone. Both come straight from their makers' GitHub pages and are checked first. Later: **More → Add-ons**. |
 | 🔄 **Updates itself** | Each time it starts, LiQuiD looks for a newer version here on GitHub. If there is one, it downloads and checks it, then asks you. Nothing installs unless you choose **Install now**, and the TV asks once more. |
 | 🪶 **Tiny and quick** | The whole app is about 0.25 MB, with no libraries. Long menus scroll, and the remote always knows where it is. |
 | 🔒 **Private** | No tracking. It uses the internet only for wallpapers, the update check and, if you turn it on, the weather. Your photos and videos never leave the TV. |
@@ -76,7 +77,9 @@ On Linux or Mac, open Terminal. On Windows, use [WSL](https://learn.microsoft.co
 curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/install.sh | bash -s -- 192.168.1.50
 ```
 
-The TV asks if it may trust your computer. Tick **Always allow** and choose **OK**. When the line says *Done*, press **Home**.
+The TV asks if it may trust your computer. Tick **Always allow** and choose **OK**. The line also installs the free Projectivy Icon Pack and asks if you want LocalSend. When it says *Done*, press **Home**.
+
+Options go before the address: `--no-icons` skips the icon pack, `--localsend` adds LocalSend without asking, for example `bash -s -- --localsend 192.168.1.50`.
 
 > [!TIP]
 > You can turn **ADB debugging** off again when you are finished. Turn it on again to update.
@@ -115,7 +118,7 @@ Everything is in the quick buttons at the top (press **Up**):
 
 ### 📱 Your photos and videos on the TV
 
-1. Install the free app [LocalSend](https://localsend.org) on your phone and on the TV.
+1. Install the free app [LocalSend](https://localsend.org) on your phone, and on the TV with **More → Add-ons → Get LocalSend** (or answer yes during the install line).
 2. Open LocalSend on the TV and leave it on screen.
 3. On the phone, select photos or videos (for example in Google Photos), tap **Share → LocalSend** and pick the TV. Press **Accept** on the TV if it asks.
 4. Choose **My photo** or **My video** in the wallpaper menu. The first time, LiQuiD asks to see the TV's files: choose **Allow**.
@@ -124,7 +127,7 @@ Photos of any shape fit: upright and square photos are shown whole over a soft, 
 
 ### 💎 Icon packs
 
-Install a free icon pack made for Projectivy, Nova or ADW launchers, for example [Projectivy Icon Pack](https://github.com/SicMundus86/ProjectivyIconPack). LiQuiD finds it by itself. To pick a logo by hand, hold **OK** on an app, choose **Change icon**, then **Find in …** and type part of the name. You can also use a picture of your own, or go back to the app's own icon.
+The install line brings the free [Projectivy Icon Pack](https://github.com/SicMundus86/ProjectivyIconPack); without it, use **More → Add-ons**. Any other icon pack made for Projectivy, Nova or ADW launchers works too. LiQuiD finds it by itself. To pick a logo by hand, hold **OK** on an app, choose **Change icon**, then **Find in …** and type part of the name. You can also use a picture of your own, or go back to the app's own icon.
 
 ## 🔄 Update or remove
 
@@ -170,7 +173,7 @@ The first build makes your own signing key. Android only updates an app signed w
 | `Weather`, `WeatherText` | The weather line |
 | `Layout`, `LayoutStore` | Favourites, order and names, saved safely |
 | `Health`, `CrashWindow` | Health check and safe mode |
-| `Update`, `UpdateDone` | Checks GitHub for a newer release, verifies it, asks Android to install it |
+| `Update`, `UpdateDone` | Updates and add-ons: fetch from GitHub releases, verify the SHA-256, ask Android to install |
 
 The app id is `local.foyer`, from the project's first name. It stays, so that updates keep everyone's layout.
 

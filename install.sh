@@ -2,6 +2,8 @@
 # LiQuiD installer for Fire TV. Works from Linux and macOS, or WSL on Windows.
 #
 #   Install or update:  bash install.sh 192.168.1.50
+#   Without icon pack:  bash install.sh --no-icons 192.168.1.50
+#   With LocalSend:     bash install.sh --localsend 192.168.1.50   (without the option, it asks)
 #   Remove:             bash install.sh --uninstall 192.168.1.50
 #
 # The address is on the TV: Settings > My Fire TV > About > Network.
@@ -20,7 +22,7 @@ tv() { "$ADB" -s "$DEV" shell "$@" </dev/null | tr -d '\r'; }
 get_helpers() { tv settings get secure $KEY | sed 's/^null$//'; }
 set_helpers() { if [ -n "$1" ]; then tv settings put secure $KEY "$1"; else tv settings delete secure $KEY >/dev/null; fi; }
 without() { printf '%s' "$1" | tr ':' '\n' | grep -v -E "$2" | paste -sd: - || true; }
-sha_check() { if command -v sha256sum >/dev/null; then sha256sum -c - >/dev/null; else shasum -a 256 -c - >/dev/null; fi; }
+sha_check() { if command -v sha256sum >/dev/null; then sha256sum -c - >/dev/null 2>&1; else shasum -a 256 -c - >/dev/null 2>&1; fi; }
 
 # 33 = may read the screen (1) and tap (32). Android cuts long labels short in this report.
 helper_ready() {
@@ -74,8 +76,36 @@ install_app() {
     "$ADB" -s "$DEV" install -r "$TMP/LiQuiD.apk" </dev/null >/dev/null
     helper_ready || die "the app is installed, but its Home button helper is not ready. Please restart the TV, then press Home. If that does not help, you can still open LiQuiD like any app."
   fi
+  # Add-ons: free apps from their makers' own GitHub releases. The icon pack comes along; LocalSend only if wanted.
+  [ "$ICONS" = 1 ] && add_on dev.projectivy.blueprint.app SicMundus86/ProjectivyIconPack '[^"]*\.apk' "Projectivy Icon Pack (about 17 MB) for matching app logos"
+  if [ "$LOCALSEND" = ask ]; then
+    LOCALSEND=0
+    { printf "Also install LocalSend, to send photos and videos from your phone to the TV? [y/N] " > /dev/tty && read -r yes < /dev/tty; } 2>/dev/null \
+      && case "$yes" in [yY]*) LOCALSEND=1 ;; esac
+  fi
+  case "$(tv getprop ro.product.cpu.abi)" in arm64*) cpu=arm64v8 ;; armeabi*) cpu=arm32v7 ;; x86_64) cpu=x64 ;; *) cpu=none ;; esac
+  [ "$LOCALSEND" = 1 ] && add_on org.localsend.localsend_app localsend/localsend "[^\"]*-android-$cpu\\.apk" "LocalSend (about 40 MB)"
   tv am start -n $PKG/.Home >/dev/null
   echo "Done. Press Home on your remote: LiQuiD is your home screen now."
+}
+
+# add_on PACKAGE OWNER/REPO ASSET-PATTERN LABEL. If an add-on cannot be fetched, LiQuiD is still installed.
+add_on() {
+  local pkg=$1 repo=$2 asset=$3 label=$4 json url sum
+  tv pm list packages "$pkg" | grep -qx "package:$pkg" && return
+  echo "Getting $label..."
+  json="$(curl -fsSL --proto '=https' --retry 3 "https://api.github.com/repos/$repo/releases/latest" | tr -d '\n' | sed 's/} *, *{/}\n{/g' || true)"
+  # Exactly one fitting app in the release, and the SHA-256 that GitHub lists for that same app.
+  json="$(printf '%s\n' "$json" | grep "\"browser_download_url\": *\"https://github.com/$repo/releases/download/$asset\"" || true)"
+  url="$(printf '%s\n' "$json" | grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"\(https[^"]*\)"$/\1/')"
+  sum="$(printf '%s\n' "$json" | grep -o '"digest": *"sha256:[0-9a-f]\{64\}"' | sed 's/.*sha256:\([0-9a-f]*\)"$/\1/')"
+  if [ "$(printf '%s\n' "$url" | grep -c .)" != 1 ] || [ "$(printf '%s\n' "$sum" | grep -c .)" != 1 ]; then
+    echo "Skipped $label: its download page looks different. You can get it later in LiQuiD: More > Add-ons."; return
+  fi
+  if ! curl -fsSL --proto '=https' --retry 3 -o "$TMP/add-on.apk" "$url" || ! (cd "$TMP" && printf '%s  add-on.apk\n' "$sum" | sha_check); then
+    echo "Skipped $label: the download failed. You can get it later in LiQuiD: More > Add-ons."; return
+  fi
+  "$ADB" -s "$DEV" install "$TMP/add-on.apk" </dev/null >/dev/null || echo "Skipped $label: the TV refused it."
 }
 
 remove_app() {
@@ -86,8 +116,17 @@ remove_app() {
 }
 
 main() {
-  action=install_app
-  [ "${1:-}" = --uninstall ] && { action=remove_app; shift; }
+  action=install_app ICONS=1 LOCALSEND=ask
+  while :; do
+    case "${1:-}" in
+      --uninstall) action=remove_app ;;
+      --no-icons) ICONS=0 ;;
+      --localsend) LOCALSEND=1 ;;
+      --no-localsend) LOCALSEND=0 ;;
+      *) break ;;
+    esac
+    shift
+  done
   ip="${1:-}"
   if [ -z "$ip" ]; then
     { printf "Your Fire TV's address (Settings > My Fire TV > About > Network): " > /dev/tty && read -r ip < /dev/tty; } 2>/dev/null \

@@ -562,6 +562,7 @@ public final class Home extends Activity implements AppRepo.Listener {
                 .row("Weather", this::weatherPanel)
                 .row("Hidden apps", () -> { panels.clear(); show(Screen.HIDDEN); })
                 .row("Backup", this::backupPanel)
+                .row("Add-ons", this::addOnsPanel)
                 .row("Health check", this::healthPanel)
                 .row("Updates", () -> checkUpdate(true))
                 .row("Fire TV Home", () -> open(new Panel("Fire TV Home",
@@ -754,14 +755,41 @@ public final class Home extends Activity implements AppRepo.Listener {
         Map<String, String> packs = IconPack.installed(this);
         boolean glass = glass(), none = !packs.containsKey(layout.pack);
         Panel panel = new Panel("App icons", glass && packs.isEmpty()
-                ? "For matching logos, install a free icon pack app such as Projectivy Icon Pack." : null);
+                ? "For matching logos, get the free Projectivy Icon Pack. LiQuiD fetches it from its maker's GitHub page." : null);
         panel.row(tick("Glass", glass), () -> icons("glass", layout.pack));
         panel.row(tick("App banners", !glass), () -> icons("banners", layout.pack));
         if (glass && !packs.isEmpty()) {
             panel.row(tick("No icon pack", none), () -> icons("glass", ""));
             packs.forEach((pkg, name) -> panel.row(tick(name, pkg.equals(layout.pack)), () -> icons("glass", pkg)));
         }
+        if (!packs.containsKey(Update.AddOn.ICONS.pkg)) panel.row("Get Projectivy Icon Pack", () -> getAddOn(Update.AddOn.ICONS));
         open(panel);
+    }
+
+    private void addOnsPanel() {
+        Panel panel = new Panel("Add-ons", "Free apps that work well with LiQuiD. LiQuiD fetches them from their makers' GitHub pages, checks them, then the TV asks you.");
+        for (Update.AddOn addOn : Update.AddOn.values()) {
+            boolean there = installed(addOn.pkg);
+            panel.row(there ? addOn.label + "  \u2713" : "Get " + addOn.label, there ? this::close : () -> getAddOn(addOn));
+        }
+        open(panel.row("Back", this::close));
+    }
+
+    private boolean installed(String pkg) {
+        try { getPackageManager().getPackageInfo(pkg, 0); return true; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; }
+    }
+
+    private void getAddOn(Update.AddOn addOn) {
+        closeAll(); say("Getting " + addOn.label + "\u2026 " + addOn.size + ".");
+        web.execute(() -> {
+            try {
+                Update.install(this, Update.addOn(this, addOn), addOn.pkg);
+                main.post(clearMessage);
+            } catch (IOException | RuntimeException e) {
+                main.post(() -> problem(addOn.label + " could not be fetched. Check the internet connection."));
+            }
+        });
     }
 
     private void icons(String style, String pack) { layout.icons = style; layout.pack = pack; reloadPictures(); changed(); }

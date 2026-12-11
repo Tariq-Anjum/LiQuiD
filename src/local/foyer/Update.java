@@ -29,7 +29,23 @@ import org.json.JSONObject;
  */
 final class Update {
     static final String LATEST = "https://api.github.com/repos/Tariq-Anjum/LiQuiD/releases/latest";
-    private static final int MOST_APK = 8_000_000, MOST_TEXT = 200_000, HOPS = 5;
+    private static final int MOST_APK = 8_000_000, MOST_ADD_ON = 80_000_000, MOST_TEXT = 200_000, HOPS = 5;
+
+    /** Free apps LiQuiD can fetch from their makers' own GitHub releases; it does not ship them itself. */
+    enum AddOn {
+        ICONS("Projectivy Icon Pack", "dev.projectivy.blueprint.app", "SicMundus86/ProjectivyIconPack", "", "about 17 MB"),
+        LOCALSEND("LocalSend", "org.localsend.localsend_app", "localsend/localsend", "-android-", "about 40 MB");
+        final String label, pkg, repo, tag, size;
+        AddOn(String label, String pkg, String repo, String tag, String size) { this.label = label; this.pkg = pkg; this.repo = repo; this.tag = tag; this.size = size; }
+    }
+
+    /** Which of a release's apps fits this TV: the icon pack has one; LocalSend has one per processor type. */
+    static boolean fits(AddOn addOn, String asset, String abi) {
+        if (!asset.endsWith(".apk")) return false;
+        if (addOn.tag.isEmpty()) return true;
+        String cpu = abi.equals("arm64-v8a") ? "arm64v8" : abi.startsWith("armeabi") ? "arm32v7" : abi.equals("x86_64") ? "x64" : "?";
+        return asset.endsWith(addOn.tag + cpu + ".apk");
+    }
     private static final long RETRY_MS = 2 * 60_000;
     private static volatile boolean done; // This start has been checked.
     private static volatile long tried;
@@ -110,9 +126,7 @@ final class Update {
             String want = hashFor(text(sumsUrl), "LiQuiD.apk");
             if (want == null) throw new IOException("The release lists no checksum");
             File apk = new File(c.getCacheDir(), "update.apk");
-            MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            try (OutputStream out = new FileOutputStream(apk)) { get(apkUrl, new DigestOut(out, sha), MOST_APK); }
-            if (!want.equals(hex(sha.digest()))) { delete(apk); throw new IOException("The download is damaged"); }
+            download(apkUrl, want, apk, MOST_APK);
             PackageInfo info = c.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
             PackageInfo mine = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
             if (info == null || !c.getPackageName().equals(info.packageName) || info.getLongVersionCode() <= mine.getLongVersionCode()) {
@@ -121,16 +135,48 @@ final class Update {
             done = true;
             String name = info.versionName == null ? tag.replaceFirst("^[vV]", "") : info.versionName;
             return new Found(name, notes(release.optString("body", "")), apk);
-        } catch (JSONException | NoSuchAlgorithmException | PackageManager.NameNotFoundException e) {
+        } catch (JSONException | PackageManager.NameNotFoundException e) {
             throw new IOException("Unexpected answer from GitHub", e);
         }
     }
 
-    /** Hands the checked app to Android, which asks the user to confirm. UpdateDone shows that question. */
-    static void install(Context c, File apk) throws IOException {
+    /** Slow. Downloads an add-on's newest release and checks it against the SHA-256 that GitHub lists for it. */
+    static File addOn(Context c, AddOn addOn) throws IOException {
+        try {
+            JSONArray assets = new JSONObject(text("https://api.github.com/repos/" + addOn.repo + "/releases/latest")).getJSONArray("assets");
+            String url = null, want = null;
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject asset = assets.getJSONObject(i);
+                if (!fits(addOn, asset.getString("name"), android.os.Build.SUPPORTED_ABIS[0])) continue;
+                if (url != null) throw new IOException("The release has more than one app for this TV");
+                url = asset.getString("browser_download_url");
+                String digest = asset.optString("digest", "");
+                want = digest.matches("sha256:[0-9a-f]{64}") ? digest.substring(7) : null;
+            }
+            if (url == null || want == null) throw new IOException("The release has no checked app for this TV");
+            File apk = new File(c.getCacheDir(), "add-on.apk");
+            download(url, want, apk, MOST_ADD_ON);
+            PackageInfo info = c.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
+            if (info == null || !addOn.pkg.equals(info.packageName)) { delete(apk); throw new IOException("That is not " + addOn.label); }
+            return apk;
+        } catch (JSONException e) { throw new IOException("Unexpected answer from GitHub", e); }
+    }
+
+    private static void download(String url, String sha256, File to, int most) throws IOException {
+        MessageDigest sha;
+        try { sha = MessageDigest.getInstance("SHA-256"); }
+        catch (NoSuchAlgorithmException e) { throw new IOException(e); }
+        try (OutputStream out = new FileOutputStream(to)) { get(url, new DigestOut(out, sha), most); }
+        if (!sha256.equals(hex(sha.digest()))) { delete(to); throw new IOException("The download is damaged"); }
+    }
+
+    /** Hands a checked app to Android, which asks the user to confirm. UpdateDone shows that question. */
+    static void install(Context c, File apk) throws IOException { install(c, apk, c.getPackageName()); }
+
+    static void install(Context c, File apk, String pkg) throws IOException {
         PackageInstaller installer = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        params.setAppPackageName(c.getPackageName());
+        params.setAppPackageName(pkg);
         int id = installer.createSession(params);
         try (PackageInstaller.Session session = installer.openSession(id)) {
             try (OutputStream out = session.openWrite("LiQuiD.apk", 0, apk.length()); InputStream in = new FileInputStream(apk)) {

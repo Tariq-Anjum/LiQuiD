@@ -21,6 +21,12 @@ public final class UpdateTest {
         Checks.that(!Update.trusted(new URL("https://evilgithubusercontent.com/x")), "not a look-alike file server");
         Checks.that("New: updates\nFaster Home".equals(Update.notes("## New: **updates**\r\n\r\n- Faster Home\n")), "plain notes: " + Update.notes("## New: **updates**\r\n\r\n- Faster Home\n"));
         Checks.that(Update.notes("x".repeat(400)).length() == 258, "long notes are cut");
+        Checks.that(Update.fits(Update.AddOn.ICONS, "Projectivy_Icon_Pack_1.1.9.apk", "armeabi-v7a"), "the icon pack fits every TV");
+        Checks.that(Update.fits(Update.AddOn.LOCALSEND, "LocalSend-1.19.0-android-arm32v7.apk", "armeabi-v7a"), "32-bit LocalSend for a 32-bit TV");
+        Checks.that(!Update.fits(Update.AddOn.LOCALSEND, "LocalSend-1.19.0-android-arm64v8.apk", "armeabi-v7a"), "no 64-bit LocalSend for a 32-bit TV");
+        Checks.that(Update.fits(Update.AddOn.LOCALSEND, "LocalSend-1.19.0-android-arm64v8.apk", "arm64-v8a"), "64-bit LocalSend for a 64-bit TV");
+        Checks.that(!Update.fits(Update.AddOn.LOCALSEND, "LocalSend-1.19.0-android-google-play.apk", "arm64-v8a"), "never the Play Store build");
+        Checks.that(!Update.fits(Update.AddOn.LOCALSEND, "LocalSend-1.19.0-windows-x86-64.msix", "x86_64"), "only Android apps");
         System.out.println("UpdateTest PASS");
     }
 }
