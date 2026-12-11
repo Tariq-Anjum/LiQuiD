@@ -15,7 +15,7 @@ final class Health {
                 : "Last Home press handled: " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(last)) + ".";
         String network = Guard.online(c) ? "The network is on." : "The network is off, so Home takes about five seconds.";
         return helper() + "\n" + network + "\n" + time + "\n" + layoutState + "\n\n"
-                + problems(Foyer.prefs(c).getString("problems", "")) + "\n\nLiQuiD 1.3";
+                + problems(Foyer.prefs(c).getString("problems", "")) + "\n\nLiQuiD 1.3.1";
     }
 
     private static String helper() {
