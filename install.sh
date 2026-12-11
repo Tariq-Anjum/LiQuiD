@@ -76,6 +76,11 @@ install_app() {
     "$ADB" -s "$DEV" install -r "$TMP/LiQuiD.apk" </dev/null >/dev/null
     helper_ready || die "the app is installed, but its Home button helper is not ready. Please restart the TV, then press Home. If that does not help, you can still open LiQuiD like any app."
   fi
+  if [ "$(tv getprop ro.product.manufacturer)" != Amazon ]; then
+    # Android TV always prefers its own home screen over a chosen one, so it is switched off: Home opens LiQuiD
+    # directly and Google's screen uses no memory. --uninstall switches it back on.
+    tv pm disable-user --user 0 com.google.android.tvlauncher >/dev/null 2>&1 || true
+  fi
   # Add-ons: free apps from their makers' own GitHub releases. The icon pack comes along; LocalSend only if wanted.
   [ "$ICONS" = 1 ] && add_on dev.projectivy.blueprint.app SicMundus86/ProjectivyIconPack '[^"]*\.apk' "Projectivy Icon Pack (about 17 MB) for matching app logos"
   if [ "$LOCALSEND" = ask ]; then
@@ -110,6 +115,8 @@ add_on() {
 
 remove_app() {
   if [ -f "$BEFORE" ]; then set_helpers "$(cat "$BEFORE")"; else set_helpers "$(without "$(get_helpers)" "^$PKG/")"; fi
+  # A clean-up may have switched off Android TV's own home screen; without LiQuiD the TV needs it back.
+  tv pm enable com.google.android.tvlauncher >/dev/null 2>&1 || true
   "$ADB" -s "$DEV" uninstall $PKG </dev/null
   rm -f "$BEFORE"
   echo "LiQuiD is gone and your earlier home screen is back."

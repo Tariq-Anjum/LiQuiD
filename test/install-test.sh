@@ -20,6 +20,7 @@ case "$*" in
   # Like a real Cube: it cuts the label short, and after an update keeps the helper's old permissions until the next install.
   "shell dumpsys accessibility") grep -q local.foyer "$FAKE/helpers" && echo "services:{Service[label=LiQuiD Home button hel…, feedbackType[FEEDBACK_GENERIC], capabilities=$([ -f "$FAKE/stale" ] && echo 1 || echo 33), eventTypes=X]}" ;;
   "shell pm list packages"*) ;;
+  "shell pm disable-user"*|"shell pm enable"*) echo "$*" >> "$FAKE/log" ;;
   "shell pm list features") [ -n "${LEANBACK:-}" ] && echo feature:android.software.leanback ;;
   install*) echo "$* $(cat "${*: -1}")" >> "$FAKE/log"
     if [ -f "$FAKE/stale" ]; then rm "$FAKE/stale"; elif grep -q local.foyer "$FAKE/helpers"; then touch "$FAKE/stale"; fi ;;
@@ -69,7 +70,10 @@ refuses bash install.sh 'x; reboot'
 refuses env MAKER=Other bash install.sh 10.0.0.2
 [ ! -s "$T/log" ] || { echo "FAIL something was installed on a phone"; exit 1; }
 MAKER=Xiaomi LEANBACK=1 run --no-icons --no-localsend 10.0.0.2; grep -q LiQuiD.apk "$T/log" || { echo "FAIL Android TV refused"; exit 1; }
-MAKER=Xiaomi LEANBACK=1 run --uninstall 10.0.0.2; : > "$T/log"
+grep -q 'disable-user --user 0 com.google.android.tvlauncher' "$T/log" || { echo "FAIL Google's home screen left on"; exit 1; }
+MAKER=Xiaomi LEANBACK=1 run --uninstall 10.0.0.2; grep -q 'pm enable com.google.android.tvlauncher' "$T/log" || { echo "FAIL Google's home screen not brought back"; exit 1; }
+: > "$T/log"; run --no-icons --no-localsend 10.0.0.2; ! grep -q disable-user "$T/log" || { echo "FAIL a Fire TV launcher was touched"; exit 1; }
+run --uninstall 10.0.0.2; : > "$T/log"
 echo damaged > "$T/assets/LiQuiD.apk"; refuses bash install.sh 10.0.0.2
 [ ! -s "$T/log" ] || { echo "FAIL something was installed"; exit 1; }
 echo "install-test PASS"

@@ -1,6 +1,6 @@
 # LiQuiD: guide for AI agents
 
-LiQuiD is an ad-free home screen for Amazon Fire TV (Fire OS 7 or newer) and Android TV boxes (Android 9 or newer; tested on a Mi Box S). On Android TV the helper watches Google's home screen (com.google.android.tvlauncher) instead of Amazon's; the HDR button is Fire TV only.
+LiQuiD is an ad-free home screen for Amazon Fire TV (Fire OS 7 or newer) and Android TV boxes (Android 9 or newer; tested on a Mi Box S). On Android TV install.sh switches off Google's home screen (com.google.android.tvlauncher; Android always prefers it over a chosen home app) and --uninstall re-enables it; the helper also watches it as a fallback; the HDR button is Fire TV only.
 
 ## Installing it for a user
 

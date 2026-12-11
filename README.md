@@ -144,6 +144,7 @@ curl -fsSL https://raw.githubusercontent.com/Tariq-Anjum/LiQuiD/main/install.sh 
 
 - **Tested on:** Fire TV Cube (2nd generation, 2019) and Fire TV Stick 4K Max (1st generation, 2021), both with Fire OS 7, and Xiaomi Mi Box S with Android TV 9. Other Fire TVs with Fire OS 7 or 8, and other Android TV boxes with Android 9 or newer, may work but are not tested yet. Boxes with the newer Google TV home screen are not tested. Please [tell us](https://github.com/Tariq-Anjum/LiQuiD/issues) how it goes.
 - **Will not work on:** Fire TVs with Vega OS, which cannot run Android apps, and Fire OS 6 or older.
+- **On Android TV**, the installer switches off Google's own home screen, because Android always prefers it to any other home app. Then Home opens LiQuiD directly and Google's screen uses no memory. `--uninstall` switches it back on.
 - **The HDR button** is on Fire TVs only, and needs the TV's language set to English. On the Fire TV Stick 4K Max, Amazon keeps *Always HDR* even when you don't press Confirm, so press the button again if you want automatic HDR back.
 - **Without internet,** Home takes about five seconds.
 - **Aerial videos** are about 170 MB each. LiQuiD keeps the one playing and the next one, so about 350 MB of storage. It downloads only while the home screen shows.
